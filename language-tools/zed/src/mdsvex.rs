@@ -1,39 +1,16 @@
 use std::env;
 
 use zed_extension_api::{
-    self as zed,
-    http_client::{HttpMethod, HttpRequest, RedirectPolicy},
-    serde_json,
-    settings::LspSettings,
-    LanguageServerId, LanguageServerInstallationStatus, Result, Worktree,
+    self as zed, serde_json, settings::LspSettings, LanguageServerId,
+    LanguageServerInstallationStatus, Result, Worktree,
 };
 
 const SERVER_PACKAGE: &str = "@mdsvex/language-server";
 const SERVER_SCRIPT: &str = "node_modules/@mdsvex/language-server/dist/server.cjs";
 const SERVER_ID: &str = "mdsvex-language-server";
 
-const DIST_TAG: &str = "latest";
-const DIST_TAGS_URL: &str =
-    "https://registry.npmjs.org/-/package/@mdsvex%2flanguage-server/dist-tags";
-
 struct Mdsvex {
     checked_npm_this_session: bool,
-}
-
-fn tagged_version() -> Result<String> {
-    // the builder has no default method and build fails without one
-    let response = HttpRequest::builder()
-        .method(HttpMethod::Get)
-        .url(DIST_TAGS_URL)
-        .redirect_policy(RedirectPolicy::FollowAll)
-        .build()?
-        .fetch()?;
-    let tags: serde_json::Value =
-        serde_json::from_slice(&response.body).map_err(|e| e.to_string())?;
-    tags.get(DIST_TAG)
-        .and_then(|v| v.as_str())
-        .map(String::from)
-        .ok_or_else(|| format!("{SERVER_PACKAGE} has no `{DIST_TAG}` tag"))
 }
 
 impl Mdsvex {
@@ -48,9 +25,14 @@ impl Mdsvex {
             &LanguageServerInstallationStatus::CheckingForUpdate,
         );
 
-        // on a failed lookup keep the installed server, or let npm resolve the tag
-        let wanted = tagged_version()
-            .unwrap_or_else(|_| installed.clone().unwrap_or_else(|| DIST_TAG.into()));
+        // offline, keep the installed server, or fail when there is none
+        let wanted = match zed::npm_package_latest_version(SERVER_PACKAGE) {
+            Ok(version) => version,
+            Err(error) => match installed.clone() {
+                Some(version) => version,
+                None => return Err(error),
+            },
+        };
 
         if installed.as_deref() != Some(wanted.as_str()) {
             zed::set_language_server_installation_status(

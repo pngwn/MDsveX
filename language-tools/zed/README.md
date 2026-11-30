@@ -52,3 +52,16 @@ cd language-tools/tree-sitter && for q in ../zed/languages/mdsvex/*.scm; do npx 
 ```
 
 Embedded languages come from Zed: JavaScript, TypeScript, CSS and YAML are built in, LaTeX for math and other fence languages need their own extensions.
+
+## Publishing
+
+Zed publishes extensions from [zed-industries/extensions](https://github.com/zed-industries/extensions), which holds this repo as the submodule `extensions/mdsvex`. Its entry in `extensions.toml` points into this directory:
+
+```toml
+[mdsvex]
+submodule = "extensions/mdsvex"
+path = "language-tools/zed"
+version = "0.0.1"
+```
+
+To release a change, bump `version` here and in `Cargo.toml`, bump the grammar `rev` if the grammar changed, and merge into `main`. Then open a PR there that moves the submodule to that commit and sets the same `version`. Their CI checks the `LICENSE` in this directory (the root one doesn't count), builds the grammar and the Rust with their CLI, and rejects a version that doesn't match `extension.toml`. Their [publishing docs](https://zed.dev/docs/extensions/publishing/overview) and [AI policy](https://github.com/zed-industries/extensions/blob/main/AI_POLICY.md) apply, so PR text and replies there are written by a person.
