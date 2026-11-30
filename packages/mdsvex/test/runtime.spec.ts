@@ -313,10 +313,10 @@ describe('MarkdownStream', () => {
 		doc.set(source);
 		const html = drawn(doc);
 		expect(html).toBe(
-			'<h1>“Hi” – there…</h1><p>it’s <strong>“quoted”</strong> <code>"code"</code> &amp; A --flag</p>'
+			'<h1>“Hi” – there…</h1><p>it’s <strong>“quoted”</strong> <code>"code"</code> &amp; &#65; --flag</p>'
 		);
 		expect(render_html(source, options)).toBe(
-			html.replace('"code"', '&quot;code&quot;').replace(' A ', ' &#65; ')
+			html.replace('"code"', '&quot;code&quot;')
 		);
 		const french = new MarkdownStream({
 			smart_punctuation: { quotes: ['«', '»', '‹', '›'], dashes: false },
@@ -415,6 +415,19 @@ describe('Markdown.svelte', () => {
 			}).body
 		);
 		expect(html).toBe('<h1 class="marked">“One”</h1>');
+	});
+
+	test('a character reference is read once, with smart punctuation too', () => {
+		const source = 'a &amp;lt; b &copy; &#65;\n\n"curled"\n';
+		for (const smart_punctuation of [false, true]) {
+			const html = body(
+				render(Markdown, { props: { source, smart_punctuation } }).body
+			);
+			expect(html).toContain('<p>a &amp;lt; b &copy; &#65;</p>');
+		}
+		expect(
+			body(render(Markdown, { props: { source, smart_punctuation: true } }).body)
+		).toContain('<p>“curled”</p>');
 	});
 
 	test('a string still streaming draws what has arrived', () => {

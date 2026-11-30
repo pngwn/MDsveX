@@ -119,6 +119,105 @@
 		return null;
 	}
 
+	// the names html reads with no semicolon, from character-entities-legacy 3.0.0
+	const LEGACY = new Set(
+		(
+			'AElig AMP Aacute Acirc Agrave Aring Atilde Auml COPY Ccedil ETH Eacute ' +
+			'Ecirc Egrave Euml GT Iacute Icirc Igrave Iuml LT Ntilde Oacute Ocirc ' +
+			'Ograve Oslash Otilde Ouml QUOT REG THORN Uacute Ucirc Ugrave Uuml Yacute ' +
+			'aacute acirc acute aelig agrave amp aring atilde auml brvbar ccedil cedil ' +
+			'cent copy curren deg divide eacute ecirc egrave eth euml frac12 frac14 ' +
+			'frac34 gt iacute icirc iexcl igrave iquest iuml laquo lt macr micro ' +
+			'middot nbsp not ntilde oacute ocirc ograve ordf ordm oslash otilde ouml ' +
+			'para plusmn pound quot raquo reg sect shy sup1 sup2 sup3 szlig thorn ' +
+			'times uacute ucirc ugrave uml uuml yacute yen yuml'
+		).split(' ')
+	);
+	// every named reference that starts with one of those
+	const LONGER = new Set(
+		(
+			'centerdot copysr divideontimes gtcc gtcir gtdot gtlPar gtquest gtrapprox ' +
+			'gtrarr gtrdot gtreqless gtreqqless gtrless gtrsim ltcc ltcir ltdot lthree ' +
+			'ltimes ltlarr ltquest ltrPar ltri ltrie ltrif notin notinE notindot ' +
+			'notinva notinvb notinvc notni notniva notnivb notnivc parallel timesb ' +
+			'timesbar timesd'
+		).split(' ')
+	);
+
+	/**
+	 * true for a name that is no reference and that a browser would still
+	 * read as one, &notit; is the not sign and then it;
+	 */
+	function reads_short(name: string): boolean {
+		if (LONGER.has(name)) return false;
+		for (let n = 2; n < name.length && n <= 6; n++)
+			if (LEGACY.has(name.slice(0, n))) return true;
+		return false;
+	}
+
+	// an ampersand with the reference it starts, as compile reads one, or a character html escapes
+	const TEXT_PART =
+		/&(?:#(?:\d{1,7}|[xX][0-9a-fA-F]{1,6});|([A-Za-z][A-Za-z0-9]{1,31});)?|[<>"]/g;
+	let kept = false;
+
+	function text_part(part: string, name: string | undefined): string {
+		if (part === '<') return '&lt;';
+		if (part === '>') return '&gt;';
+		if (part === '"') return '&quot;';
+		if (part === '&' || (name !== undefined && reads_short(name)))
+			return '&amp;' + part.slice(1);
+		kept = true;
+		return part;
+	}
+
+	/**
+	 * text as html that keeps its character references, as compile writes it,
+	 * so the browser reads every name with no table of them here, null for
+	 * text with no reference, which is drawn as text
+	 *
+	 * a name that is no reference is kept too unless a browser would read the
+	 * front of it, it shows as written either way
+	 */
+	function reference_html(text: string): string | null {
+		if (text.indexOf('&') === -1) return null;
+		kept = false;
+		const html = text.replace(TEXT_PART, text_part);
+		return kept ? html : null;
+	}
+
+	const CODED =
+		/&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos|nbsp));/g;
+	const CODED_NAMES: Record<string, string> = {
+		amp: '&',
+		lt: '<',
+		gt: '>',
+		quot: '"',
+		apos: "'",
+		nbsp: String.fromCharCode(0xa0),
+	};
+
+	function coded(
+		_match: string,
+		decimal: string | undefined,
+		hex: string | undefined,
+		name: string | undefined
+	): string {
+		if (name !== undefined) return CODED_NAMES[name];
+		const code =
+			decimal !== undefined ? parseInt(decimal, 10) : parseInt(hex!, 16);
+		if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+			return String.fromCharCode(0xfffd);
+		return String.fromCodePoint(code);
+	}
+
+	/**
+	 * the value of a typed attribute, which is its source, with the references
+	 * ctx.text reads as their characters, any other name stays as written
+	 */
+	function attribute_value(value: string): string {
+		return value.indexOf('&') === -1 ? value : value.replace(CODED, coded);
+	}
+
 	/** the language of an info string and what follows it */
 	function info_parts(info: string | undefined): [string, string] {
 		const lang = info ?? '';
@@ -759,8 +858,12 @@
 {#snippet child_nodes(parent_idx: number)}
 	{#each buf_children(buf, parent_idx) as child_idx (child_idx)}
 		{@const kind = buf.kind_at(child_idx)}
-		{#if kind === K_TEXT}
-			{text ? text(child_idx) : buf_text(buf, child_idx, source)}
+		{@const raw = kind === K_TEXT ? buf_text(buf, child_idx, source) : ''}
+		{@const html = reference_html(raw)}
+		{#if html !== null}
+			{@html html}
+		{:else if kind === K_TEXT}
+			{text ? text(child_idx) : raw}
 		{:else if kind === K_LINE_BREAK}
 			<!-- skip -->
 		{:else}
@@ -980,9 +1083,11 @@
 		>{buf_code(buf, idx, source).replace(/\n/g, ' ')}</code
 	>
 {:else if kind === K_CODE_FENCE && highlighted === null}
-	{@const info = fence_info}
-	<pre><code class={info ? 'language-' + info : undefined} {...get_attrs(meta)}
-			>{buf_code(buf, idx, source)}</code
+	{@const lang = info_parts(fence_info)[0]}
+	<pre><code
+			{...lang
+				? { class: 'language-' + lang, ...get_attrs(meta) }
+				: get_attrs(meta)}>{buf_code(buf, idx, source)}</code
 		></pre>
 {:else if kind === K_BLOCK_QUOTE}
 	<blockquote {...get_attrs(meta)}>{@render child_nodes(idx)}</blockquote>
@@ -1030,6 +1135,7 @@
 {:else if kind === K_HTML}
 	{@const tag = meta?.tag as string}
 	{@const attrs = meta?.attributes as Record | undefined}
+	{@const typed = !buf.synthetic_at(idx)}
 	{@const spread = attrs
 		? Object.fromEntries(
 				Object.entries(attrs).map(([k, v]) => [
@@ -1038,7 +1144,9 @@
 						? true
 						: typeof v === 'object' && v?.type === 'expression'
 							? v.value
-							: v,
+							: typed && typeof v === 'string'
+								? attribute_value(v)
+								: v,
 				])
 			)
 		: {}}
@@ -1110,8 +1218,13 @@
 					<li id={note.id} value={note.value}>
 						{#each buf_children(buf, note.node) as child_idx (child_idx)}
 							{@const kind = buf.kind_at(child_idx)}
-							{#if kind === K_TEXT}
-								{text ? text(child_idx) : buf_text(buf, child_idx, source)}
+							{@const raw =
+								kind === K_TEXT ? buf_text(buf, child_idx, source) : ''}
+							{@const html = reference_html(raw)}
+							{#if html !== null}
+								{@html html}
+							{:else if kind === K_TEXT}
+								{text ? text(child_idx) : raw}
 							{:else if kind === K_LINE_BREAK}
 								<!-- skip -->
 							{:else if child_idx === note.paragraph}
