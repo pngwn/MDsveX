@@ -285,7 +285,10 @@ describe('vite plugin', () => {
 		const [pre] = mdsvex({
 			frontmatter: { parse: () => ({ from: 'option' }) },
 		}) as any[];
-		const out = pre.transform('---\nignored\n---\n\n# Hi\n', '/doc.svx');
+		const out = pre.transform.handler(
+			'---\nignored\n---\n\n# Hi\n',
+			'/doc.svx'
+		);
 		expect(out.code).toBe(
 			'<script module>\nexport const metadata = {"from":"option"};\n</script><h1>Hi</h1>'
 		);
@@ -293,7 +296,10 @@ describe('vite plugin', () => {
 
 	test('exports metadata with the built in parser', () => {
 		const [pre] = mdsvex() as any[];
-		const out = pre.transform('---\ntitle: Vite\n---\n\n# Hi\n', '/doc.svx');
+		const out = pre.transform.handler(
+			'---\ntitle: Vite\n---\n\n# Hi\n',
+			'/doc.svx'
+		);
 		expect(metadata_in(out.code)).toEqual({ title: 'Vite' });
 	});
 });

@@ -161,7 +161,7 @@ describe('options', () => {
 describe('vite plugin', () => {
 	test('the plugins option takes it beside heading_ids', async () => {
 		const [plugin] = mdsvex({ heading_ids: true, plugins: [anchors()] });
-		const transform = plugin.transform as Function;
+		const transform = (plugin.transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'## Hello *there*\n',

@@ -42,7 +42,8 @@ function resolved(options: MdsvexOptions, names: string[]) {
 		rmSync(root, { recursive: true, force: true });
 	}
 	const ctx = { addWatchFile() {}, warn() {} };
-	return (code: string) => pre.transform.call(ctx, code, ID).code as string;
+	return (code: string) =>
+		pre.transform.handler.call(ctx, code, ID).code as string;
 }
 
 describe('the vite plugin with enhanced-img', () => {

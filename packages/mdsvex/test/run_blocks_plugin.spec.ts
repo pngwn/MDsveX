@@ -298,7 +298,7 @@ describe('run in the plugin', () => {
 			'```sh title="run.sh"\nls\n```\n',
 			'```ts truncate\nlet a;\n```\n',
 		]) {
-			const out = pre.transform.call(
+			const out = pre.transform.handler.call(
 				ctx,
 				doc,
 				vite_path(root, 'src/docs/a.svx')
@@ -338,8 +338,10 @@ describe('run in the plugin', () => {
 			},
 		};
 		const id = vite_path(root, 'src/docs/a.svx');
-		return Promise.resolve(pre.transform.call(ctx, '# warm\n', id)).then(() => {
-			const out = pre.transform.call(
+		return Promise.resolve(
+			pre.transform.handler.call(ctx, '# warm\n', id)
+		).then(() => {
+			const out = pre.transform.handler.call(
 				ctx,
 				fence('ts run', 'export default 1;'),
 				id

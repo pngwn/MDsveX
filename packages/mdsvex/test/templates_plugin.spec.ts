@@ -222,7 +222,7 @@ describe('templates option', () => {
 		await server.environments.ssr.pluginContainer.resolveId(
 			'mdsvex:template/default'
 		);
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'---\ntitle: Hello\n---\n\n# Heading\n',
@@ -484,7 +484,7 @@ describe('a document as a template', () => {
 	});
 
 	test('reads its replacements from its module script, not a fence or the frontmatter', async () => {
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'# Heading\n\ntext\n',

@@ -7,7 +7,9 @@ const CSS = 'h1 { color: red; }';
 describe('vite plugin ids', () => {
 	test('compiles a document', () => {
 		const [pre] = mdsvex() as any[];
-		expect(pre.transform('# Hi\n', '/doc.svx').code).toBe('<h1>Hi</h1>');
+		expect(pre.transform.handler('# Hi\n', '/doc.svx').code).toBe(
+			'<h1>Hi</h1>'
+		);
 	});
 
 	test.each([
@@ -16,7 +18,7 @@ describe('vite plugin ids', () => {
 		'/doc.svx?t=1',
 	])('compiles a document imported with a query: %s', (id) => {
 		const [pre] = mdsvex() as any[];
-		expect(pre.transform('# Hi\n', id).code).toBe('<h1>Hi</h1>');
+		expect(pre.transform.handler('# Hi\n', id).code).toBe('<h1>Hi</h1>');
 	});
 
 	test.each([
@@ -25,7 +27,7 @@ describe('vite plugin ids', () => {
 		'/doc.svx?template=false&svelte&type=style&lang.css',
 	])('leaves a vite-plugin-svelte sub-request alone: %s', (id) => {
 		const [pre, post] = mdsvex() as any[];
-		expect(pre.transform(CSS, id)).toBeUndefined();
+		expect(pre.transform.handler(CSS, id)).toBeUndefined();
 		expect(post.transform(CSS, id)).toBeUndefined();
 	});
 
@@ -40,7 +42,7 @@ describe('vite plugin ids', () => {
 	])('leaves a vite query alone: %s', (id) => {
 		const [pre, post] = mdsvex() as any[];
 		const code = 'export default "# Hi\\n"';
-		expect(pre.transform(code, id)).toBeUndefined();
+		expect(pre.transform.handler(code, id)).toBeUndefined();
 		expect(post.transform(code, id)).toBeUndefined();
 	});
 
@@ -50,11 +52,11 @@ describe('vite plugin ids', () => {
 		'/raw&url/doc.svx?t=1',
 	])('compiles a document whose query only looks like a vite one: %s', (id) => {
 		const [pre] = mdsvex() as any[];
-		expect(pre.transform('# Hi\n', id).code).toBe('<h1>Hi</h1>');
+		expect(pre.transform.handler('# Hi\n', id).code).toBe('<h1>Hi</h1>');
 	});
 
 	test('leaves other extensions alone', () => {
 		const [pre] = mdsvex() as any[];
-		expect(pre.transform(CSS, '/style.css?svx')).toBeUndefined();
+		expect(pre.transform.handler(CSS, '/style.css?svx')).toBeUndefined();
 	});
 });

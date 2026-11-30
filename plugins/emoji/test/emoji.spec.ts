@@ -383,7 +383,7 @@ describe('tree', () => {
 describe('vite plugin', () => {
 	test('the plugins option takes it', async () => {
 		const [plugin] = mdsvex({ plugins: [emoji({ label: true })] });
-		const transform = plugin.transform as Function;
+		const transform = (plugin.transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'Shipped :tada:\n',

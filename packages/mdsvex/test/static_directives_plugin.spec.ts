@@ -177,7 +177,7 @@ describe('static directives', () => {
 
 	test('a static directive renders as its shell and imports no component', async () => {
 		// the svelte mdsvex hands on, before the ssr transform rewrites imports
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const ctx = { addWatchFile() {}, warn() {} };
 		const doc = await transform.call(
 			ctx,
@@ -469,7 +469,7 @@ describe('static directive styles, assets and the live barrel', () => {
 	});
 
 	async function svelte_of(path: string): Promise<string> {
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {}, warn() {} },
 			readFileSync(join(root, path), 'utf8'),
@@ -658,7 +658,7 @@ describe('static directives of a plugin', () => {
 	});
 
 	test('a .static. component of its module renders as a shell', async () => {
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const doc = await transform.call(
 			{ addWatchFile() {}, warn() {} },
 			readFileSync(join(root, 'src/steps.svx'), 'utf8'),

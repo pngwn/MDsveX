@@ -125,13 +125,13 @@ function transform(raw: string, make: MakeMap, plugins?: ParsePlugin[]) {
 		frontmatter,
 		highlight: false,
 	}) as any[];
-	return finish(post, pre.transform(raw, ID).code as string, make);
+	return finish(post, pre.transform.handler(raw, ID).code as string, make);
 }
 
 /** transform with the default highlighting, which loads the languages first */
 async function transform_highlighted(raw: string, make: MakeMap) {
 	const [pre, post] = mdsvex({ frontmatter }) as any[];
-	const result = await pre.transform(raw, ID);
+	const result = await pre.transform.handler(raw, ID);
 	return finish(post, result.code as string, make);
 }
 
