@@ -9,7 +9,7 @@ order: 11
 
 # Packages
 
-A site installs `mdsvex`. Its entries are `mdsvex`, the Vite plugin, and [`mdsvex/compile`](/docs/reference/compile), [`mdsvex/highlight`](/docs/reference/highlighting#highlighting-with-compile), [`mdsvex/math`](/docs/reference/math#math-with-compile), [`mdsvex/host`](/docs/guides/without-vite) and the [`mdsvex/globals`](/docs/guides/frontmatter#typescript) types.
+A site installs `mdsvex`. Its entries are `mdsvex`, the Vite plugin, and [`mdsvex/compile`](/docs/reference/compile), [`mdsvex/highlight`](/docs/reference/highlighting#highlighting-with-compile), [`mdsvex/math`](/docs/reference/math#math-with-compile), [`mdsvex/host`](/docs/guides/without-vite), [`mdsvex/runtime` and `mdsvex/Markdown.svelte`](/docs/guides/at-runtime) and the [`mdsvex/globals`](/docs/guides/frontmatter#typescript) types.
 
 The packages below sit under it and install on their own. The entries in these tables are the surface to build on. Anything else they export, a name with a leading underscore or one marked internal, is there for mdsvex and its tools and changes without notice.
 
@@ -27,6 +27,7 @@ The packages below sit under it and install on their own. The entries in these t
 | `@mdsvex/render/stream` | `PluginStream`, `PLUGIN_DATA` | runs plugins over a stream, and gives components the plugin data as it changes |
 | `@mdsvex/render/sourcemap` | `mappings_to_v3` | a v3 source map from the `mappings` of a `compile` with `sourcemap: true` |
 
+- **To draw a string or a stream in one call,** use [`mdsvex/Markdown.svelte` or `mdsvex/runtime`](/docs/guides/at-runtime). They are these pieces put together, and what the rest of this list says about a stream holds for them.
 - **Node kinds are types only.** `NodeKind`, `WireOp` and `StateKind` from `@mdsvex/parse`, and `NodeKind` and `NodeField` from `@mdsvex/parse/utils`, are `const enum`s, which have no value at runtime. A named import of one fails in JavaScript, and TypeScript with `isolatedModules` reports TS2748. At runtime, `string_to_kind('heading')` and `kind_to_string(kind)` from `@mdsvex/parse/utils` turn a kind into its number and back.
 - **Parse plugins** are written against the types `mdsvex` exports, see [parse plugins](/docs/plugins/writing/parse-plugins). [`PLUGINS.md`][plugins-md] in `@mdsvex/parse` has the whole API.
 - **Source offsets** are string indices, in UTF-16 code units, into the source with its line endings made `\n`.
@@ -53,6 +54,7 @@ The packages below sit under it and install on their own. The entries in these t
   - A `math` replacement gets math once it has rendered, with `code`, `display` for a fence, `meta`, and the rendered math as `children`, which grows while a fence is open. Math that has not rendered yet, or that the renderer throws on, is a plain code block and goes to no replacement. With no `math` prop, math is code and goes to `pre` and `code`.
   - `footnote` and `footnotes` are not replaced in a stream.
   - A stream runs no `<script>`. A component the document imports, an expression and a block such as `{#each}` draw nothing.
+- **Text in a stream is curled** when the `Node` component gets a `text` prop, a function from a text node to the text the page shows. Smart punctuation reads the source around a quote, so it needs a tree built by `TreeBuilder` over the source, not one built over the wire. `reader_text(buf, new SourceTextSource(source), node, smart_punctuation)` from `@mdsvex/parse` gives that text, and a character reference such as `&amp;` as its character. [`MarkdownStream`](/docs/guides/at-runtime#in-a-svelte-app) does this for you.
 - **Footnotes in a stream** are numbered and collected as on a compiled page when every `Node` gets the `footnotes` of the `ComponentRenderer`, as `<Node {buf} idx={block.idx} source="" footnotes={renderer.footnotes} />`. Read `renderer.footnotes` after each `update`, it is a new object whenever the document has a footnote.
   - A reference is numbered and linked as soon as it arrives, in the order of first reference, and a definition is not drawn where it was written.
   - The notes are drawn in a `<section class="footnotes">` by one more entry at the end of `renderer.blocks`, which the same `Node` draws, so the each loop needs no other change. The section appears with the first note that has both a reference and a definition.
