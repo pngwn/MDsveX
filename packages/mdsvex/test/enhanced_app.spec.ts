@@ -54,6 +54,20 @@ const BLUE = built_picture(
 const LEFT =
 	/<p><img src="data:image\/svg\+xml,[^"]+" alt="a mark"\/> and <img src="\/_app\/immutable\/assets\/red\.[\w-]+\.png" alt="the red url"\/><\/p>/;
 
+/** the text of each code block on a page, as a reader sees it */
+function fences(page: string): string[] {
+	return [...page.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g)].map(([, body]) =>
+		body
+			.replace(/<[^>]*>/g, '')
+			.replace(/&lt;/g, '<')
+			.replace(/&gt;/g, '>')
+			.replace(/&quot;/g, '"')
+			.replace(/&#123;/g, '{')
+			.replace(/&#125;/g, '}')
+			.replace(/&amp;/g, '&')
+	);
+}
+
 function run(env: Record<string, string> = {}) {
 	return new Promise<{ code: number | null; output: string }>((done, fail) => {
 		const child = spawn(process.execPath, [VITE, 'build'], {
@@ -112,6 +126,10 @@ describe.skipIf(!kit_supported)('sveltekit with enhanced-img', () => {
 			expect(page).toMatch(RED);
 			expect(page).toMatch(BLUE);
 			expect(page).toMatch(LEFT);
+			expect(fences(page)).toEqual([
+				'<enhanced:img src="./red.png" alt="a red box" />',
+				'img { border-radius: 8px; }',
+			]);
 			const assets = readdirSync(ASSETS);
 			for (const ext of ['avif', 'webp', 'png'])
 				expect(

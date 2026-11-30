@@ -120,7 +120,7 @@ describe('vite plugin src=', () => {
 		const [pre] = mdsvex({ highlight: false, ...options }) as any[];
 		const made = context(root);
 		const transform = (code: string, path = 'src/docs/doc.svx') =>
-			pre.transform.call(made.ctx, code, vite_path(root, path));
+			pre.transform.handler.call(made.ctx, code, vite_path(root, path));
 		return { pre, transform, ...made };
 	}
 
@@ -284,7 +284,7 @@ describe('vite plugin src=', () => {
 	test('twinkleplop highlights the file by default', async () => {
 		const [pre] = mdsvex() as any[];
 		const { ctx } = context(root);
-		const out = await pre.transform.call(
+		const out = await pre.transform.handler.call(
 			ctx,
 			'```src=../lib/math.ts#L2\n```\n',
 			vite_path(root, 'src/docs/doc.svx')

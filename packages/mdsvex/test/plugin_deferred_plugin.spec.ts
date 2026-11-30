@@ -194,7 +194,7 @@ describe('the vite plugin, transform', () => {
 			resolve: async () => null,
 		};
 		const transform = (code: string, id = ID) =>
-			pre.transform.call(ctx, code, id);
+			pre.transform.handler.call(ctx, code, id);
 		return { transform, warned, watched };
 	}
 

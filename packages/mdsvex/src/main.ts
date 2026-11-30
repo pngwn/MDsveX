@@ -1320,71 +1320,75 @@ export function mdsvex(options: MdsvexOptions = {}): Plugin[] {
 					return templates.load(this, id);
 			},
 
-			transform(code, id) {
-				if (!matches(id)) return;
-				const waits: Promise<unknown>[] = [];
-				if (inputs.highlight === undefined && has_code(code))
-					waits.push(load_highlight());
-				if (tracker === null) {
-					if (waits.length === 0) {
-						const result = compile_doc(this, code, id, undefined);
-						if (result === null) return reshow(this, code, id);
-						return math_needed ? recompile(this, code, id) : result;
-					}
-					return Promise.all(waits).then(() => {
-						const result = compile_doc(this, code, id, undefined);
-						if (result === null) return reshow(this, code, id);
-						return math_needed ? recompile(this, code, id) : result;
-					});
-				}
-
-				const finish = (parsed?: Parsed): Compiled => {
-					// a watch build compiles again when the exports change, in dev the virtual import is the edge
-					if (command === 'build') {
-						if (registry !== null)
-							for (const file of registry.files()) this.addWatchFile(file);
-						if (templates !== null)
-							for (const file of templates.files()) this.addWatchFile(file);
-					}
-					// the registry gives new arrays when a module changes its exports
-					inputs.components = registry?.sources();
-					inputs.directives = registry?.directive_sources();
-					const result = compile_doc(this, code, id, parsed);
-					// it shows files, which are read before it renders
-					if (result === null) return show_sources(this, id, finish);
-					// it met a math fence before the renderer was loaded
-					if (math_needed) return rerender(code, id, finish);
-					const picked = stored.get(id)!.template;
-					// a query picks for one import, not for the file
-					if (documents !== null && id.indexOf('?') < 0) {
-						const now = picked ?? null;
-						if (documents.get(id) !== now) {
-							documents.set(id, now);
-							manifest.schedule();
+			// enhanced-img transforms svelte files with order pre, which vite runs first whatever the enforce
+			transform: {
+				order: 'pre',
+				handler(code, id) {
+					if (!matches(id)) return;
+					const waits: Promise<unknown>[] = [];
+					if (inputs.highlight === undefined && has_code(code))
+						waits.push(load_highlight());
+					if (tracker === null) {
+						if (waits.length === 0) {
+							const result = compile_doc(this, code, id, undefined);
+							if (result === null) return reshow(this, code, id);
+							return math_needed ? recompile(this, code, id) : result;
 						}
+						return Promise.all(waits).then(() => {
+							const result = compile_doc(this, code, id, undefined);
+							if (result === null) return reshow(this, code, id);
+							return math_needed ? recompile(this, code, id) : result;
+						});
 					}
-					const used = templates?.files_of(picked) ?? [];
-					const root = registry === null ? [] : registry.files();
-					tracker.track(
-						id,
-						used.length === 0
-							? root
-							: root.length === 0
-								? used
-								: [...root, ...used]
-					);
-					return result;
-				};
-				if (registry !== null && !registry.ready())
-					waits.push(registry.ensure(this));
-				if (templates !== null && !templates.ready())
-					waits.push(templates.ensure(this));
-				if (waits.length === 0) return finish();
-				return Promise.all(waits).then(() => {
-					// a reset resolved again, which may have moved a module
-					manifest.schedule();
-					return finish();
-				});
+
+					const finish = (parsed?: Parsed): Compiled => {
+						// a watch build compiles again when the exports change, in dev the virtual import is the edge
+						if (command === 'build') {
+							if (registry !== null)
+								for (const file of registry.files()) this.addWatchFile(file);
+							if (templates !== null)
+								for (const file of templates.files()) this.addWatchFile(file);
+						}
+						// the registry gives new arrays when a module changes its exports
+						inputs.components = registry?.sources();
+						inputs.directives = registry?.directive_sources();
+						const result = compile_doc(this, code, id, parsed);
+						// it shows files, which are read before it renders
+						if (result === null) return show_sources(this, id, finish);
+						// it met a math fence before the renderer was loaded
+						if (math_needed) return rerender(code, id, finish);
+						const picked = stored.get(id)!.template;
+						// a query picks for one import, not for the file
+						if (documents !== null && id.indexOf('?') < 0) {
+							const now = picked ?? null;
+							if (documents.get(id) !== now) {
+								documents.set(id, now);
+								manifest.schedule();
+							}
+						}
+						const used = templates?.files_of(picked) ?? [];
+						const root = registry === null ? [] : registry.files();
+						tracker.track(
+							id,
+							used.length === 0
+								? root
+								: root.length === 0
+									? used
+									: [...root, ...used]
+						);
+						return result;
+					};
+					if (registry !== null && !registry.ready())
+						waits.push(registry.ensure(this));
+					if (templates !== null && !templates.ready())
+						waits.push(templates.ensure(this));
+					if (waits.length === 0) return finish();
+					return Promise.all(waits).then(() => {
+						// a reset resolved again, which may have moved a module
+						manifest.schedule();
+						return finish();
+					});
+				},
 			},
 
 			watchChange(id) {

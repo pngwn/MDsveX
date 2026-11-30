@@ -175,7 +175,7 @@ describe('plugins option', () => {
 	});
 
 	test('documents import virtual ids, never a path', async () => {
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			SVX,

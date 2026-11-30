@@ -513,7 +513,7 @@ describe('tree', () => {
 describe('vite plugin', () => {
 	test('the plugins option takes it', async () => {
 		const [plugin] = mdsvex({ plugins: [references(REPO)] });
-		const transform = plugin.transform as Function;
+		const transform = (plugin.transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'thanks @ada for #12\n',

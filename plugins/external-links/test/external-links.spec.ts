@@ -474,7 +474,7 @@ describe('vite plugin', () => {
 		const [plugin] = mdsvex({
 			plugins: [external_links({ target: '_blank' })],
 		});
-		const transform = plugin.transform as Function;
+		const transform = (plugin.transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'[out](https://example.com) [in](/docs)\n',

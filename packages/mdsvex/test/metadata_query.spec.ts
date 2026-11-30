@@ -228,14 +228,16 @@ describe('?metadata ids', () => {
 		const code = 'export const metadata = {};' + DEFAULT;
 		for (const file of ['/src/a.svx', 'C:/src/a.md']) {
 			const id = PREFIX + file + '.js';
-			expect(pre.transform(code, id)).toBeUndefined();
+			expect(pre.transform.handler(code, id)).toBeUndefined();
 			expect(post.transform(code, id)).toBeUndefined();
 			// the id filter of vite-plugin-svelte for these extensions
 			const svelte = /^[^?#]+\.(?:svelte|svx|md)(?:[?#]|$)/;
 			expect(svelte.test(id)).toBe(false);
 			// a \0 alone would not keep either of them away
 			expect(svelte.test(PREFIX + file)).toBe(true);
-			expect(pre.transform('# Hi\n', PREFIX + file).code).toBe('<h1>Hi</h1>');
+			expect(pre.transform.handler('# Hi\n', PREFIX + file).code).toBe(
+				'<h1>Hi</h1>'
+			);
 		}
 	});
 });
@@ -315,7 +317,7 @@ describe('?metadata load', () => {
 			'export const metadata = {"slug":"hello-world"};' + DEFAULT
 		);
 		expect(files).toEqual([{ filename: path('hello-world.svx') }]);
-		const code = pre.transform.call(
+		const code = pre.transform.handler.call(
 			{ addWatchFile() {} },
 			'---\ntitle: x\n---\n',
 			path('hello-world.svx')

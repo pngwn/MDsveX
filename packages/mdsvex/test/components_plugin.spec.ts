@@ -282,7 +282,7 @@ describe('components option', () => {
 		await server.environments.ssr.pluginContainer.resolveId(
 			'mdsvex:components'
 		);
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'# Title\n\n![cat](/cat.png)\n',
@@ -558,7 +558,7 @@ describe('component_mode all', () => {
 			'mdsvex:components'
 		);
 		const warned: unknown[][] = [];
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		await transform.call(
 			{ addWatchFile() {}, warn: (...args: unknown[]) => warned.push(args) },
 			'text\n\n<input bind:value={v}>\n',
@@ -696,7 +696,7 @@ describe('directives namespace', () => {
 		await server.environments.ssr.pluginContainer.resolveId(
 			'mdsvex:components'
 		);
-		const transform = plugins[0].transform as Function;
+		const transform = (plugins[0].transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'directives :abbr[x]\n',

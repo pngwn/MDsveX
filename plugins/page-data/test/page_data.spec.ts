@@ -1146,7 +1146,7 @@ describe('vite plugin', () => {
 				page_data({ edit_url: { base: 'https://e.dit', root: '/app' } }),
 			],
 		});
-		const transform = plugin.transform as Function;
+		const transform = (plugin.transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'# Hello\n\nSome words here.\n',
@@ -1166,7 +1166,7 @@ describe('vite plugin', () => {
 				}),
 			],
 		});
-		const transform = plugin.transform as Function;
+		const transform = (plugin.transform as any).handler as Function;
 		const result = await transform.call(
 			{ addWatchFile() {} },
 			'Some words.\n',

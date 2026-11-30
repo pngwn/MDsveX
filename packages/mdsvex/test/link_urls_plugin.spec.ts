@@ -16,7 +16,7 @@ const ID = '/src/routes/guide/+page.svx';
 function plugin(options: MdsvexOptions = {}) {
 	const [pre] = mdsvex({ highlight: false, ...options }) as any[];
 	const ctx = { addWatchFile() {}, warn() {} };
-	return (code: string, id = ID) => pre.transform.call(ctx, code, id);
+	return (code: string, id = ID) => pre.transform.handler.call(ctx, code, id);
 }
 
 describe('vite plugin links', () => {
