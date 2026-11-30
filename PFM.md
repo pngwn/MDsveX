@@ -133,6 +133,8 @@ A delimiter opens after whitespace or punctuation, and closes before whitespace 
 - Emoji and other characters outside the Basic Multilingual Plane count as word characters.
 - A doubled delimiter nests: `**(x)**` is strong inside strong, and `~~~~(x)~~~~` is strikethrough inside strikethrough. Delimiters with nothing between them stay literal text.
 
+The text of a link, an image or an inline directive ends at its `]` before any mark opened inside it can close. A mark still open there is literal text, so `[~/dir](/d)` is a link with the text `~/dir`, and in `[a *b](/c) d*` the link ends before the second `*`, which stays literal. Brackets that make no link do not end a mark: in `[a *b] c*` the two `*` still wrap `b] c`.
+
 **Line breaks**, Soft breaks supported as-is. Hard breaks (`<br>`) via backslash only, trailing-space syntax removed:
 
 ```markdown

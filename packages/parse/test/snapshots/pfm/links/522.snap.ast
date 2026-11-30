@@ -1,9 +1,6 @@
 root
   paragraph
-    text "["
-    text "foo "
-    strong_emphasis
-      text "bar"
-      text "](baz"
-    text ")"
+    link href="baz*"
+      text "foo "
+      text "*bar"
   line_break
