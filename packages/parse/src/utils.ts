@@ -1129,6 +1129,24 @@ export class NodeBuffer {
 		return wrapper;
 	}
 
+	/** unlink a node, subtree and all, it stays in the buffer with no parent */
+	drop_node(index: number): void {
+		const parent = this.parent_at(index);
+		if (parent === 0xffffffff) return;
+		const first = this.first_child_at(parent) === index;
+		const prev = first ? 0xffffffff : this.prev_at(index);
+		let next = this.next_at(index);
+		if (next !== 0xffffffff && this.parent_at(next) !== parent)
+			next = 0xffffffff;
+		if (first) this.set_first_child(parent, next);
+		else if (prev !== 0xffffffff) this.set_next(prev, next);
+		if (next !== 0xffffffff) this.set_prev(next, prev);
+		if (this.last_child_at(parent) === index) this.set_last_child(parent, prev);
+		this.set_parent(index, 0xffffffff);
+		this.set_prev(index, 0xffffffff);
+		this.set_next(index, 0xffffffff);
+	}
+
 	/** unlink a node, subtree and all, and make it the last child of another parent */
 	move_to_end(index: number, new_parent: number): void {
 		const parent = this.parent_at(index);
@@ -1269,6 +1287,15 @@ export class NodeBuffer {
 			parent_kind === NodeKind.svelte_branch ||
 			parent_kind === NodeKind.directive_container ||
 			parent_kind === NodeKind.footnote_definition;
+
+		// a guessed block directive leaves the tree whole, the parser reads its line again
+		if (
+			kind === NodeKind.directive_container ||
+			kind === NodeKind.directive_leaf
+		) {
+			this.drop_node(index);
+			return;
+		}
 
 		// frontmatter with no closing fence, the parser reads its lines again as blocks
 		if (kind === NodeKind.frontmatter && at_block_level) {

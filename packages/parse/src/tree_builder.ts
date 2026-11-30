@@ -51,10 +51,13 @@ export class TreeBuilder implements Emitter {
 	private fed_to = 0;
 	/** each node show_open_text gave a value end and the one it had, hide_open_text puts it back */
 	private shown: number[] | null = null;
+	/** off with plugins, their handlers start at the name and would miss an earlier label */
+	readonly guesses: boolean;
 
 	constructor(capacity: number, dispatcher?: PluginDispatcher) {
 		this.nodes = new NodeBuffer(capacity);
 		this.dispatcher = dispatcher ?? null;
+		this.guesses = dispatcher === undefined;
 		this.wants = dispatcher !== undefined ? dispatcher.open_wants : NO_WANTS;
 	}
 

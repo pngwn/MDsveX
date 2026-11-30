@@ -72,6 +72,37 @@ describe('ComponentRenderer', () => {
 		expect(renderer.blocks.length).toBe(2);
 	});
 
+	it('incremental: a block directive guessed from its label is replaced when the line is none', () => {
+		const source = ':::step[Make it\nBody\n';
+		const tree = new TreeBuilder(128);
+		const parser = new PFMParser(tree);
+		const renderer = new ComponentRenderer();
+		parser.init();
+
+		const kinds: number[] = [];
+		const seen = new Set<number>();
+		for (let n = 0; n < source.length; n++) {
+			tree.hide_open_text();
+			parser.feed(source[n]);
+			const so_far = source.slice(0, n + 1);
+			tree.show_open_text(so_far);
+			const buf = tree.get_buffer();
+			renderer.update(buf, so_far);
+			if (n === 14) {
+				expect(renderer.blocks.length).toBe(1);
+				expect(buf.kind_at(renderer.blocks[0].idx)).toBe(32); // directive_container
+				seen.add(renderer.blocks[0].idx);
+			}
+			if (n === 15) {
+				expect(renderer.blocks.length).toBe(1);
+				expect(seen.has(renderer.blocks[0].idx)).toBe(false);
+				expect(renderer.blocks[0].v).toBe(0);
+			}
+			for (const block of renderer.blocks) kinds.push(buf.kind_at(block.idx));
+		}
+		expect(kinds[kinds.length - 1]).toBe(7); // paragraph
+	});
+
 	it('incremental: open blocks bump version', () => {
 		const tree = new TreeBuilder(128);
 		const parser = new PFMParser(tree);

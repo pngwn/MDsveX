@@ -134,6 +134,13 @@ export interface Emitter {
 	revoke(id: number, source_text?: string, text_start?: number): void;
 
 	/**
+	 * true lets the parser open a block directive and its label before its line ends
+	 * the name is set at the open, the args and the name again at the line end
+	 * a revoke of the directive must drop it with all it holds
+	 */
+	readonly guesses?: boolean;
+
+	/**
 	 * clear the pending flag on a node without touching its structure.
 	 * used for tight-list speculation: paragraphs inside list_items are
 	 * opened pending so renderers can hide their wrapper during streaming;

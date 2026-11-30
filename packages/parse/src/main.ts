@@ -1006,6 +1006,29 @@ interface ColdState {
 	task_pos: number;
 	// pending_count when the tag paragraph opened, more at its close are an element, a link or a mark in it that never closed
 	spec_pending: number;
+	// the label try_parse_block_directive read, its start is -1 before the bracket and its end -1 until the bracket closed
+	label_start: number;
+	label_to: number;
+	label_end: number;
+	label_colons: number;
+	label_name: string;
+	guess: LabelGuess | null;
+}
+
+/** a block directive opened before its line ended, see guess_label */
+interface LabelGuess {
+	dir: number;
+	// -1 once the bracket closed it
+	label: number;
+	parent: number;
+	start: number;
+	pos: number;
+	// stack lengths to cut back to and the tag stack around the label
+	states: number;
+	nodes: number;
+	texts: number;
+	tags: { id: number; tag: string }[];
+	tag_count: number;
 }
 
 /** the parser stopped moving through its input, which is a bug in the parser and never the fault of a document */
@@ -1082,6 +1105,12 @@ export class PFMParser {
 		stale_html: [],
 		task_pos: -1,
 		spec_pending: 0,
+		label_start: -1,
+		label_to: -1,
+		label_end: -1,
+		label_colons: 0,
+		label_name: '',
+		guess: null,
 	};
 	// these stalls emit nothing until their close arrives, so feed can skip a chunk that cannot hold it
 	private wait_kind: number = 0;
@@ -1389,7 +1418,15 @@ export class PFMParser {
 		this.source = src;
 		this.source_end += len;
 		if (wait === FeedWait.table_cell) this.table_cell_resume();
-		this._run();
+		// the states of a guessed label are not the ones _run goes on with
+		if (this.cold.guess !== null) this.guess_feed();
+		if (this.cold.guess === null) this._run();
+		const guess = this.cold.guess;
+		if (guess !== null) {
+			// the cursor waits at the line start, the label is shown up to where its states stopped
+			this.out.cursor(guess.label === -1 ? this.cursor : guess.pos);
+			return;
+		}
 		// the root trims between blocks itself, this trims inside paragraphs and containers
 		if (this.cursor - this.trim_point > TRIM_GAP) this.trim_at_stall();
 		// a fence stall leaves the cursor at its content start while its scan line moves on
@@ -1886,6 +1923,7 @@ export class PFMParser {
 		this.wait_kind = WAIT_NONE;
 		this.finished = true;
 		if (wait === FeedWait.table_cell) this.table_cell_resume();
+		if (this.cold.guess !== null) this.guess_feed();
 		this._run();
 		this._finalize();
 		const out = this.out;
@@ -1959,6 +1997,7 @@ export class PFMParser {
 		this.pending_para_count = 0;
 		this.cold.pending_html = 0;
 		this.cold.np_floor = 0;
+		this.cold.guess = null;
 		this.take_ids(id_capacity);
 		this.class_floor = 0;
 		this.range_next_class = 0;
@@ -3044,6 +3083,8 @@ export class PFMParser {
 		const source = this.source;
 		const base = this.source_base;
 		const length = this.source_end;
+		const cold = this.cold;
+		cold.label_start = -1;
 		let p = pos;
 
 		// count colons
@@ -3102,18 +3143,44 @@ export class PFMParser {
 				else if (ch === BACKTICK) {
 					// brackets in a code span are code, as in inline directive text
 					const span_end = this.label_code_span_end(p);
-					if (span_end === -2) return false;
+					if (span_end === -2) {
+						// what follows the backtick is code or text, the rest of its line says which
+						cold.label_start = content_start;
+						cold.label_to = p;
+						cold.label_end = -1;
+						cold.label_colons = colon_count;
+						cold.label_name = name;
+						return false;
+					}
 					p = span_end;
 					continue;
 				} else if (ch === LINEFEED) break; // no line breaks in content bracket
 				if (bracket_depth > 0) p++;
 			}
 			if (bracket_depth !== 0) {
-				if (p >= length && !this.finished) return false;
+				if (p >= length && !this.finished) {
+					cold.label_start = content_start;
+					cold.label_to = p;
+					cold.label_end = -1;
+					cold.label_colons = colon_count;
+					cold.label_name = name;
+					return false;
+				}
 				// unmatched bracket - not a valid directive
 				return null;
 			}
 			content_end = p;
+			// a label a backslash carried over a line end may not leave a block quote
+			if (
+				this.frames.length !== 0 &&
+				this.label_leaves_quote(content_start, content_end)
+			)
+				return null;
+			cold.label_start = content_start;
+			cold.label_to = p;
+			cold.label_end = p;
+			cold.label_colons = colon_count;
+			cold.label_name = name;
 			p++; // skip ]
 			if (p >= length && !this.finished) return false;
 		}
@@ -3215,15 +3282,19 @@ export class PFMParser {
 			args: Record<string, string> | null;
 			end: number;
 		},
-		parent: number
+		parent: number,
+		guessed = -1
 	): void {
-		const d_id = this.emit_open(
-			dir.kind === 'leaf'
-				? NodeKind.directive_leaf
-				: NodeKind.directive_container,
-			this.cursor,
-			parent
-		);
+		const d_id =
+			guessed !== -1
+				? guessed
+				: this.emit_open(
+						dir.kind === 'leaf'
+							? NodeKind.directive_leaf
+							: NodeKind.directive_container,
+						this.cursor,
+						parent
+					);
 		// the name comes last, the handlers bound to it start there and read the args
 		if (dir.args) this.out.attr(d_id, 'args', dir.args);
 		this.out.attr(d_id, 'name', dir.name);
@@ -3231,7 +3302,7 @@ export class PFMParser {
 			this.out.set_value_start(d_id, dir.content_start);
 			this.out.set_value_end(d_id, dir.content_end);
 		}
-		if (dir.content_end > dir.content_start) {
+		if (guessed === -1 && dir.content_end > dir.content_start) {
 			this.directive_label(d_id, dir.content_start, dir.content_end);
 		}
 		if (dir.kind === 'leaf') {
@@ -3298,6 +3369,149 @@ export class PFMParser {
 		if (this.pending_count > this.pending_para_count) {
 			this.revoke_stale_pending(false);
 		}
+	}
+
+	/**
+	 * open a block directive and its label while the input ends inside the label brackets
+	 * the cursor stays at the line start and guess_feed reads the line again on each feed
+	 * the name is set here for renderers, the args and the name again follow at the line end
+	 */
+	private guess_label(parent: number): void {
+		const cold = this.cold;
+		const start = cold.label_start;
+		if (
+			cold.guess !== null ||
+			// an empty label is no node
+			cold.label_to <= start ||
+			this.inline_range_parse ||
+			this.out.guesses !== true
+		)
+			return;
+		const d_id = this.emit_open(
+			cold.label_colons >= 3
+				? NodeKind.directive_container
+				: NodeKind.directive_leaf,
+			this.cursor,
+			parent
+		);
+		this.out.attr(d_id, 'name', cold.label_name);
+		const l_id = this.emit_open(NodeKind.directive_label, start - 1, d_id);
+		this.out.set_value_start(l_id, start);
+		cold.guess = {
+			dir: d_id,
+			label: l_id,
+			parent,
+			start,
+			pos: start,
+			states: this.states.length,
+			nodes: this.node_stack.length,
+			texts: this.directive_text_ids.length,
+			tags: this.html_tag_stack,
+			tag_count: this.html_tag_stack.length,
+		};
+		// the stacks of directive_label and parse_inline_range, kept between feeds
+		this.node_stack.push(l_id);
+		this.directive_text_ids.push(l_id);
+		this.directive_text_brackets.push(0);
+		this.states.push(StateKind.directive_container);
+		this.states.push(StateKind.inline);
+		if (this.html_tag_stack.length !== 0) this.html_tag_stack = [];
+		this.guess_run(cold.label_to, false);
+	}
+
+	/**
+	 * run the inline states of a guessed label up to end with the source cut there
+	 * @param last the bracket closed at end
+	 */
+	private guess_run(end: number, last: boolean): void {
+		const guess = this.cold.guess!;
+		const line = this.cursor;
+		const floor = this.class_floor;
+		const finished = this.finished;
+		const source = this.source;
+		const source_end = this.source_end;
+		const start = guess.start;
+
+		this.cursor = guess.pos;
+		this.finished = last;
+		this.class_floor = start;
+		this.range_next_class = classify(
+			start + 1 < source_end
+				? char_code_at.call(source, start + 1 - this.source_base)
+				: NaN
+		);
+		this.source = string_slice.call(source, 0, end - this.source_base);
+		this.source_end = end;
+		this.inline_range_parse = true;
+
+		this._run();
+
+		this.source = source;
+		this.source_end = source_end;
+		this.inline_range_parse = false;
+		// a brace left open in the label must not make feed hold chunks back
+		this.wait_kind = WAIT_NONE;
+		guess.pos = this.cursor;
+		this.cursor = line;
+		this.finished = finished;
+		this.class_floor = floor;
+		this.interrupt_pos = -1;
+		this.interrupt_marker_pos = -1;
+	}
+
+	/** more of the line of a guessed directive arrived, or the input ended */
+	private guess_feed(): void {
+		const cold = this.cold;
+		const guess = cold.guess!;
+		const dir = this.try_parse_block_directive(this.cursor);
+		if (dir === null) {
+			this.guess_back();
+			return;
+		}
+		if (guess.label !== -1) {
+			const end = cold.label_end;
+			if (end === -1) this.guess_run(cold.label_to, false);
+			else {
+				// the bracket closed, the rest is what directive_label does
+				const l_id = guess.label;
+				this.guess_run(end, true);
+				this.unwind_range(guess.states, end);
+				this.html_tag_stack = guess.tags;
+				this.directive_text_pop(l_id);
+				this.node_stack.pop();
+				this.out.set_value_end(l_id, end);
+				this.emit_close(l_id, end + 1);
+				guess.label = -1;
+				if (this.pending_count > this.pending_para_count) {
+					this.revoke_stale_pending(false);
+				}
+			}
+		}
+		if (dir === false) return;
+		cold.guess = null;
+		this.start_block_directive(dir, guess.parent, guess.dir);
+	}
+
+	/** drop a guess whose line is no block directive, the line is read again from its start */
+	private guess_back(): void {
+		const guess = this.cold.guess!;
+		this.cold.guess = null;
+		if (guess.label !== -1) {
+			this.states.length = guess.states;
+			this.node_stack.length = guess.nodes;
+			this.directive_text_ids.length = guess.texts;
+			this.directive_text_brackets.length = guess.texts;
+			this.html_tag_stack = guess.tags;
+		}
+		// an empty tag stack is shared with the label
+		guess.tags.length = guess.tag_count;
+		// nodes pending in the label leave the tree with it, none is revoked on its own
+		const d_id = guess.dir;
+		for (let i = this.pending_count - 1; i >= 0; i--) {
+			const pid = this.pending_ids[i];
+			if (pid > d_id) this.pending_remove(pid);
+		}
+		this.out.revoke(d_id);
 	}
 
 	/** where the line after the linefeed before lf_end goes on in its block quotes and list items, the linefeed itself when the line leaves one */
@@ -3836,6 +4050,21 @@ export class PFMParser {
 			if (p > to) return null;
 		}
 		return text + string_slice.call(source, p - base, to - base);
+	}
+
+	/** whether a line of the label between from and to leaves a block quote, leaving a list item is fine */
+	private label_leaves_quote(from: number, to: number): boolean {
+		const source = this.source;
+		const base = this.source_base;
+		const frames = this.frames.length;
+		let lf = string_index_of.call(source, '\n', from - base);
+		while (lf !== -1 && lf + base < to) {
+			const kept = this.line_start(lf + base + 1);
+			if (kept < frames && this.quote_ends(kept)) return true;
+			if (this.line_pos > to) return true;
+			lf = string_index_of.call(source, '\n', lf + 1);
+		}
+		return false;
 	}
 
 	/** a block quote is among the frames from kept on, a line that continues only kept frames ends it */
@@ -7074,7 +7303,11 @@ export class PFMParser {
 	/** true when the next line goes on with the block, a backslash before any other linefeed is text */
 	private lf_continues(lf: number): boolean {
 		// a directive label ends at its bracket, no line in it ends a block
-		if (this.inline_range_parse) return true;
+		if (this.inline_range_parse) {
+			// the caller skips the quote markers of the next line up to line_pos
+			if (this.block_quote_depth > 0) this.line_start(lf + 1);
+			return true;
+		}
 		if (this.in_heading || this.in_table) return false;
 		return this.para_line(lf) === 0;
 	}
@@ -11629,7 +11862,10 @@ export class PFMParser {
 				if (probe)
 					return char_code_at.call(source, pos + 1 - base) === COLON ? 1 : 0;
 				const dir = this.try_parse_block_directive(this.cursor);
-				if (dir === false) return -1;
+				if (dir === false) {
+					if (this.cold.label_start !== -1) this.guess_label(current_node);
+					return -1;
+				}
 				if (dir !== null) {
 					this.start_block_directive(dir, current_node);
 					return 1;
@@ -12576,7 +12812,18 @@ export class PFMParser {
 		this.inline_range_parse = false;
 		this.html_tag_stack = save_tags;
 
-		// unwind anything left above the sentinel
+		this.unwind_range(sentinel, end);
+
+		// restore
+		this.cursor = saved_cursor;
+		this.finished = saved_finished;
+		this.class_floor = saved_floor;
+		this.interrupt_pos = -1;
+		this.interrupt_marker_pos = -1;
+	}
+
+	/** unwind anything an inline range left above its sentinel, and the sentinel */
+	private unwind_range(sentinel: number, end: number): void {
 		while (this.states.length > sentinel) {
 			const top = this.states[this.states.length - 1];
 			if (
@@ -12598,13 +12845,6 @@ export class PFMParser {
 			}
 			this.states.pop();
 		}
-
-		// restore
-		this.cursor = saved_cursor;
-		this.finished = saved_finished;
-		this.class_floor = saved_floor;
-		this.interrupt_pos = -1;
-		this.interrupt_marker_pos = -1;
 	}
 
 	/**

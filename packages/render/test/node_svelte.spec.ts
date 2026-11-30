@@ -100,6 +100,40 @@ const outline: ParsePlugin = {
 };
 
 describe('Node.svelte in a stream', () => {
+	test('a block directive component draws its label as it arrives', () => {
+		const source = ':::outline[Make it](n=1)\nBody\n:::\n';
+		const tree = new TreeBuilder(64);
+		const parser = new PFMParser(tree);
+		parser.init();
+		const labels: string[] = [];
+		for (let n = 0; n < 23; n++) {
+			tree.hide_open_text();
+			parser.feed(source[n]);
+			const so_far = source.slice(0, n + 1);
+			tree.show_open_text(so_far);
+			const html = render(Node, {
+				props: {
+					buf: tree.get_buffer(),
+					idx: 0,
+					source: so_far,
+					directives: { outline: Outline },
+				},
+			}).body.replace(/<!--[^]*?-->/g, '');
+			labels.push(/<nav>(.*?)<ol>/.exec(html)?.[1] ?? '-');
+		}
+		expect(labels).toEqual([
+			...new Array(11).fill('-'),
+			'M',
+			'Ma',
+			'Mak',
+			'Make',
+			'Make',
+			'Make i',
+			'Make it',
+			...new Array(5).fill('Make it'),
+		]);
+	});
+
 	test('a directive component reads the data as it grows, after each chunk', () => {
 		const stream = new PluginStream({
 			plugins: [outline],
