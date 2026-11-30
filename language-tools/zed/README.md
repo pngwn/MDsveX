@@ -41,6 +41,25 @@ Zed settings override both:
 
 `binary.path` runs a local build of the server instead of the npm one, with `--stdio` unless `binary.arguments` says otherwise.
 
+## Formatting
+
+Zed formats with Prettier only for languages a user allows, and an extension can't allow it. To format `.svx` files with [`@mdsvex/prettier-plugin`](https://www.npmjs.com/package/@mdsvex/prettier-plugin), add this to Zed's settings:
+
+```json
+{
+	"languages": {
+		"mdsvex": {
+			"prettier": {
+				"allowed": true,
+				"plugins": ["@mdsvex/prettier-plugin"]
+			}
+		}
+	}
+}
+```
+
+Zed installs the plugin beside its own Prettier. In a project with Prettier in its `node_modules`, Zed uses that Prettier and looks for the plugin there, so install `@mdsvex/prettier-plugin` in the project too.
+
 ## Trying it
 
 In Zed, run `zed: install dev extension` and pick this directory. Zed compiles `src/mdsvex.rs` with the Rust it finds through rustup. Zed builds the grammar from the `rev` in `extension.toml`, so a change to the grammar shows up only after that commit is pushed and `rev` points at it. To try an unpushed grammar, set `repository` to `file:///absolute/path/to/MDsveX` and `rev` to a local commit for the session, and set them back before committing.
