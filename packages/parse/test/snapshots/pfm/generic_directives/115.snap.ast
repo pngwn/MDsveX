@@ -3,8 +3,7 @@ root
     text ":"
     directive_inline name="x"
       text "a "
-      strong_emphasis
-        text "b"
-        text "]"
-      text " c"
+      text "*b"
+    text "* c"
+    text "]"
   line_break

@@ -185,6 +185,18 @@ const EMPTY_ERRORS = new ErrorCollector(1);
 /** never written, most documents define no references so a parser swaps in its own map at the first definition */
 const NO_REFS: Map<string, { url: string; title: string }> = new Map();
 
+/**
+ * the definition key a link or image reference label names, empty when it names none
+ * a caret label is a footnote reference, it is read once the bracket is text
+ */
+function reference_key(label: string): string {
+	if (char_code_at.call(label, 0) === CARET) return '';
+	return normalize_label(label);
+}
+
+const LINK_CLOSE_INLINE = 1;
+const LINK_CLOSE_REFERENCE = 2;
+
 /** an ascii label with no uppercase, no control chars and single inner spaces is already normal */
 function normalize_label(label: string): string {
 	const n = label.length;
@@ -1243,6 +1255,14 @@ export class PFMParser {
 	// references read before their definition, ids by normalized label
 	private ref_waiting: Map<string, number[]> | null = null;
 	private link_text_start: number = 0;
+	// set by link_close
+	private link_dest_start: number = 0;
+	private link_dest_end: number = 0;
+	private link_title_start: number = -1;
+	private link_title_end: number = -1;
+	private link_label_start: number = 0;
+	private link_label_end: number = 0;
+	private link_end: number = 0;
 
 	// directive container state
 	private directive_colon_counts: number[] = NO_STACK;
@@ -8143,6 +8163,11 @@ export class PFMParser {
 									this.states.pop();
 									continue;
 								}
+							} else if (this.states.length >= 4) {
+								// marks left open inside the text become literal when it closes here
+								const closed = this.close_marks_at_bracket();
+								if (closed > 0) continue;
+								if (closed < 0) break main_loop;
 							}
 							// otherwise ] is just text
 							const t_id_br = this.emit_open(
@@ -10415,237 +10440,58 @@ export class PFMParser {
 				return false;
 			}
 
-			// found ] - need to see what follows to decide
-			const after = this.cursor + 1;
-
-			// if ] is at end of buffer and more input may come,
-			// hold back - ( might arrive next
-			if (after >= length && !this.finished) {
-				return true;
-			}
-
-			if (
-				after < length &&
-				char_code_at.call(source, after - base) === OPEN_PAREN
-			) {
-				// parse the (url "title") part
-				let p = after + 1;
-				// skip whitespace
-				while (
-					p < length &&
-					(char_code_at.call(source, p - base) === SPACE ||
-						char_code_at.call(source, p - base) === TAB)
-				)
-					p++;
-
-				let url_start = p;
-				let url_end = p;
-
-				// check for angle-bracket url
-				if (
-					p < length &&
-					char_code_at.call(source, p - base) === OPEN_ANGLE_BRACKET
-				) {
-					p++;
-					url_start = p;
-					while (
-						p < length &&
-						char_code_at.call(source, p - base) !== CLOSE_ANGLE_BRACKET &&
-						char_code_at.call(source, p - base) !== LINEFEED
+			const close = this.link_close(this.cursor + 1);
+			if (close < 0) return true;
+			if (close === LINK_CLOSE_INLINE) {
+				const p = this.link_end;
+				const n_id = current_node;
+				const url = unescape_link(
+					string_slice.call(
+						source,
+						this.link_dest_start - base,
+						this.link_dest_end - base
 					)
-						p++;
-					if (
-						p < length &&
-						char_code_at.call(source, p - base) === CLOSE_ANGLE_BRACKET
-					) {
-						url_end = p;
-						p++;
-					}
-				} else if (
-					p < length &&
-					char_code_at.call(source, p - base) === CLOSE_PAREN
-				) {
-					// empty url: [text]()
-					url_start = p;
-					url_end = p;
-				} else {
-					// regular url - balanced parens, no spaces
-					url_start = p;
-					let paren_depth = 0;
-					while (p < length) {
-						const ch = char_code_at.call(source, p - base);
-						if (ch <= 0x20) break;
-						if (ch === CLOSE_PAREN) {
-							if (paren_depth === 0) break;
-							paren_depth--;
-						}
-						if (ch === OPEN_PAREN) paren_depth++;
-						// a backslash before whitespace is literal and ends the destination
-						if (
-							ch === BACKSLASH &&
-							p + 1 < length &&
-							char_code_at.call(source, p + 1 - base) > 0x20
-						) {
-							p += 2;
-							continue;
-						}
-						p++;
-					}
-					url_end = p;
-				}
-
-				// skip whitespace
-				while (
-					p < length &&
-					(char_code_at.call(source, p - base) === SPACE ||
-						char_code_at.call(source, p - base) === TAB)
-				)
-					p++;
-
-				// optional title
-				let title_start = -1;
-				let title_end = -1;
-				if (p < length) {
-					const tc = char_code_at.call(source, p - base);
-					if (tc === 34 || tc === 39 || tc === OPEN_PAREN) {
-						const close_char = tc === OPEN_PAREN ? CLOSE_PAREN : tc;
-						p++;
-						title_start = p;
-						while (
-							p < length &&
-							char_code_at.call(source, p - base) !== close_char &&
-							char_code_at.call(source, p - base) !== LINEFEED
-						) {
-							if (
-								char_code_at.call(source, p - base) === BACKSLASH &&
-								p + 1 < length
-							) {
-								p += 2;
-								continue;
-							}
-							p++;
-						}
-						if (
-							p < length &&
-							char_code_at.call(source, p - base) === close_char
-						) {
-							title_end = p;
-							p++;
-						}
-					}
-				}
-
-				// skip trailing whitespace
-				while (
-					p < length &&
-					(char_code_at.call(source, p - base) === SPACE ||
-						char_code_at.call(source, p - base) === TAB)
-				)
-					p++;
-
-				if (p < length && char_code_at.call(source, p - base) === CLOSE_PAREN) {
-					p++; // skip )
-					// success - set attrs and close
-					const n_id = current_node;
-					const url = unescape_link(
-						string_slice.call(source, url_start - base, url_end - base)
-					);
-					const is_image = this.kind_of(n_id) === NodeKind.image;
-					this.out.attr(n_id, is_image ? 'src' : 'href', url);
-					if (title_start >= 0 && title_end >= 0) {
-						this.out.attr(
-							n_id,
-							'title',
-							unescape_link(
-								string_slice.call(source, title_start - base, title_end - base)
+				);
+				const is_image = this.kind_of(n_id) === NodeKind.image;
+				this.out.attr(n_id, is_image ? 'src' : 'href', url);
+				if (this.link_title_start >= 0 && this.link_title_end >= 0) {
+					this.out.attr(
+						n_id,
+						'title',
+						unescape_link(
+							string_slice.call(
+								source,
+								this.link_title_start - base,
+								this.link_title_end - base
 							)
-						);
-					}
-					this.out.set_value_end(n_id, this.cursor);
-					if (this.spec_para !== -1) this.spec_media_end(n_id, true);
-					this.pending_remove(n_id);
-					this.emit_close(n_id, p);
-					this.node_stack.pop();
+						)
+					);
+				}
+				this.out.set_value_end(n_id, this.cursor);
+				if (this.spec_para !== -1) this.spec_media_end(n_id, true);
+				this.pending_remove(n_id);
+				this.emit_close(n_id, p);
+				this.node_stack.pop();
+				this.states.pop();
+				if (this.states[this.states.length - 1] === StateKind.inline) {
 					this.states.pop();
-					if (this.states[this.states.length - 1] === StateKind.inline) {
-						this.states.pop();
-					}
-					this.chomp(p, true);
-					return false;
 				}
-
-				// url parsing didn't find ) - if we hit end of buffer
-				// and more input may come, hold back
-				if (!this.finished && p >= length) {
-					return true;
-				}
-				// ( found but url is malformed - fall through to revoke
+				this.chomp(p, true);
+				return false;
 			}
-
-			// check for reference syntax: ][ref] or ][]
 			if (
-				after < length &&
-				char_code_at.call(source, after - base) === OPEN_SQUARE_BRACKET
-			) {
-				let ref_p = after + 1;
-
-				// need to see at least one char after [
-				if (ref_p >= length && !this.finished) {
-					return true;
-				}
-
-				// ][] - collapsed reference: label = link text
-				if (
-					ref_p < length &&
-					char_code_at.call(source, ref_p - base) === CLOSE_SQUARE_BRACKET
-				) {
-					const label = string_slice.call(
+				close === LINK_CLOSE_REFERENCE &&
+				this.close_reference(
+					current_node,
+					string_slice.call(
 						source,
-						this.link_text_start - base,
-						this.cursor - base
-					);
-					if (this.close_reference(current_node, label, ref_p + 1))
-						return false;
-					this.out.revoke(current_node);
-					this.pending_remove(current_node);
-					this.node_stack.pop();
-					this.states.pop();
-					return false;
-				}
-
-				// ][label] - full reference
-				const ref_start = ref_p;
-				while (ref_p < length) {
-					const ch = char_code_at.call(source, ref_p - base);
-					if (ch === CLOSE_SQUARE_BRACKET) break;
-					if (ch === OPEN_SQUARE_BRACKET || ch === LINEFEED) break;
-					if (ch === BACKSLASH && ref_p + 1 < length) {
-						ref_p += 2;
-						continue;
-					}
-					ref_p++;
-				}
-
-				// stall if we ran out of input
-				if (ref_p >= length && !this.finished) {
-					return true;
-				}
-
-				if (
-					ref_p < length &&
-					char_code_at.call(source, ref_p - base) === CLOSE_SQUARE_BRACKET &&
-					ref_p > ref_start
-				) {
-					const label = string_slice.call(
-						source,
-						ref_start - base,
-						ref_p - base
-					);
-					if (this.close_reference(current_node, label, ref_p + 1))
-						return false;
-				}
-			}
-
+						this.link_label_start - base,
+						this.link_label_end - base
+					),
+					this.link_end
+				)
+			)
+				return false;
 			// definitively not a link/reference. revoke.
 			// off the pending list too, or the block end revokes it again
 			this.out.revoke(current_node);
@@ -10677,14 +10523,247 @@ export class PFMParser {
 	}
 
 	/**
+	 * reads what follows the ] of a link or image text, after is the position past it
+	 * changes nothing but the link_ fields, link_end is the position past the construct
+	 * @returns LINK_CLOSE_INLINE, LINK_CLOSE_REFERENCE, 0 when neither follows, -1 while a
+	 * feed has not shown enough to tell
+	 */
+	private link_close(after: number): number {
+		const source = this.source;
+		const base = this.source_base;
+		const length = this.source_end;
+		// ( or [ might arrive next
+		if (after >= length) return this.finished ? 0 : -1;
+		const next = char_code_at.call(source, after - base);
+
+		if (next === OPEN_PAREN) {
+			let p = after + 1;
+			while (
+				p < length &&
+				(char_code_at.call(source, p - base) === SPACE ||
+					char_code_at.call(source, p - base) === TAB)
+			)
+				p++;
+
+			let url_start = p;
+			let url_end = p;
+
+			if (
+				p < length &&
+				char_code_at.call(source, p - base) === OPEN_ANGLE_BRACKET
+			) {
+				p++;
+				url_start = p;
+				while (
+					p < length &&
+					char_code_at.call(source, p - base) !== CLOSE_ANGLE_BRACKET &&
+					char_code_at.call(source, p - base) !== LINEFEED
+				)
+					p++;
+				if (
+					p < length &&
+					char_code_at.call(source, p - base) === CLOSE_ANGLE_BRACKET
+				) {
+					url_end = p;
+					p++;
+				}
+			} else if (
+				p >= length ||
+				char_code_at.call(source, p - base) !== CLOSE_PAREN
+			) {
+				// balanced parens and no spaces, an empty url is [text]()
+				let paren_depth = 0;
+				while (p < length) {
+					const ch = char_code_at.call(source, p - base);
+					if (ch <= 0x20) break;
+					if (ch === CLOSE_PAREN) {
+						if (paren_depth === 0) break;
+						paren_depth--;
+					}
+					if (ch === OPEN_PAREN) paren_depth++;
+					// a backslash before whitespace is literal and ends the destination
+					if (
+						ch === BACKSLASH &&
+						p + 1 < length &&
+						char_code_at.call(source, p + 1 - base) > 0x20
+					) {
+						p += 2;
+						continue;
+					}
+					p++;
+				}
+				url_end = p;
+			}
+
+			while (
+				p < length &&
+				(char_code_at.call(source, p - base) === SPACE ||
+					char_code_at.call(source, p - base) === TAB)
+			)
+				p++;
+
+			let title_start = -1;
+			let title_end = -1;
+			if (p < length) {
+				const tc = char_code_at.call(source, p - base);
+				if (tc === 34 || tc === 39 || tc === OPEN_PAREN) {
+					const close_char = tc === OPEN_PAREN ? CLOSE_PAREN : tc;
+					p++;
+					title_start = p;
+					while (
+						p < length &&
+						char_code_at.call(source, p - base) !== close_char &&
+						char_code_at.call(source, p - base) !== LINEFEED
+					) {
+						if (
+							char_code_at.call(source, p - base) === BACKSLASH &&
+							p + 1 < length
+						) {
+							p += 2;
+							continue;
+						}
+						p++;
+					}
+					if (
+						p < length &&
+						char_code_at.call(source, p - base) === close_char
+					) {
+						title_end = p;
+						p++;
+					}
+				}
+			}
+
+			while (
+				p < length &&
+				(char_code_at.call(source, p - base) === SPACE ||
+					char_code_at.call(source, p - base) === TAB)
+			)
+				p++;
+
+			if (p < length && char_code_at.call(source, p - base) === CLOSE_PAREN) {
+				this.link_dest_start = url_start;
+				this.link_dest_end = url_end;
+				this.link_title_start = title_start;
+				this.link_title_end = title_end;
+				this.link_end = p + 1;
+				return LINK_CLOSE_INLINE;
+			}
+			// no close paren yet, more input may bring it
+			if (!this.finished && p >= length) return -1;
+			return 0;
+		}
+
+		// a full or collapsed reference, ][ref] or ][]
+		if (next === OPEN_SQUARE_BRACKET) {
+			let ref_p = after + 1;
+
+			// need to see at least one char after [
+			if (ref_p >= length) return this.finished ? 0 : -1;
+
+			// a collapsed reference, the link text is its label
+			if (char_code_at.call(source, ref_p - base) === CLOSE_SQUARE_BRACKET) {
+				this.link_label_start = this.link_text_start;
+				this.link_label_end = this.cursor;
+				this.link_end = ref_p + 1;
+				return LINK_CLOSE_REFERENCE;
+			}
+
+			const ref_start = ref_p;
+			while (ref_p < length) {
+				const ch = char_code_at.call(source, ref_p - base);
+				if (ch === CLOSE_SQUARE_BRACKET) break;
+				if (ch === OPEN_SQUARE_BRACKET || ch === LINEFEED) break;
+				if (ch === BACKSLASH && ref_p + 1 < length) {
+					ref_p += 2;
+					continue;
+				}
+				ref_p++;
+			}
+
+			if (ref_p >= length) return this.finished ? 0 : -1;
+
+			if (
+				char_code_at.call(source, ref_p - base) === CLOSE_SQUARE_BRACKET &&
+				ref_p > ref_start
+			) {
+				this.link_label_start = ref_start;
+				this.link_label_end = ref_p;
+				this.link_end = ref_p + 1;
+				return LINK_CLOSE_REFERENCE;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * a ] in inline content with emphasis, strong, strikethrough, superscript or subscript
+	 * marks open between it and the link, image or directive text it would close
+	 * when the text closes there those marks never can, each becomes literal text as at a
+	 * paragraph end and the text state above them reads the ]
+	 * @returns 1 when the marks were revoked, 0 when the ] is text, -1 while a feed has not
+	 * shown enough to tell
+	 */
+	private close_marks_at_bracket(): number {
+		const states = this.states;
+		// the inline state the ] arrived in is on top
+		let i = states.length - 2;
+		let marks = 0;
+		for (;;) {
+			const s = states[i];
+			if (
+				s !== StateKind.emphasis &&
+				s !== StateKind.strong_emphasis &&
+				s !== StateKind.strikethrough &&
+				s !== StateKind.superscript &&
+				s !== StateKind.subscript
+			)
+				break;
+			marks++;
+			if (states[i - 1] !== StateKind.inline) return 0;
+			i -= 2;
+		}
+		if (marks === 0 || states[i] !== StateKind.link_text) return 0;
+
+		const text_node = this.node_stack[this.node_stack.length - 1 - marks];
+		if (this.kind_of(text_node) === NodeKind.directive_inline) {
+			// a ] that matches a literal [ in directive text is text
+			const depth_top = this.directive_text_brackets.length - 1;
+			if (this.directive_text_brackets[depth_top] > 0) return 0;
+		} else {
+			const close = this.link_close(this.cursor + 1);
+			if (close < 0) return -1;
+			if (close === 0) return 0;
+			if (close === LINK_CLOSE_REFERENCE) {
+				const label = string_slice.call(
+					this.source,
+					this.link_label_start - this.source_base,
+					this.link_label_end - this.source_base
+				);
+				if (reference_key(label) === '') return 0;
+			}
+		}
+
+		// the inline state above the top mark, then each mark and the inline state under it
+		states.pop();
+		for (let m = 0; m < marks; m++) {
+			const id = this.node_stack.pop()!;
+			this.out.revoke(id);
+			this.pending_remove(id);
+			states.pop();
+			states.pop();
+		}
+		// the link text state now on top reads the ]
+		return 1;
+	}
+
+	/**
 	 * closes the link or image whose text ends at the cursor as a reference, it is one
 	 * by its syntax alone, a label with no definition yet waits for one
 	 * @returns false when the label can name no definition, the caller revokes
 	 */
 	private close_reference(node: number, label: string, end: number): boolean {
-		// a caret label is a footnote reference, it is read once the bracket is text
-		if (char_code_at.call(label, 0) === CARET) return false;
-		const key = normalize_label(label);
+		const key = reference_key(label);
 		if (key === '') return false;
 		const refs = this.ref_map;
 		const def = refs.size === 0 ? undefined : refs.get(key);
