@@ -3170,6 +3170,12 @@ export class PFMParser {
 				return null;
 			}
 			content_end = p;
+			// a label a backslash carried over a line end may not leave a block quote
+			if (
+				this.frames.length !== 0 &&
+				this.label_leaves_quote(content_start, content_end)
+			)
+				return null;
 			cold.label_start = content_start;
 			cold.label_to = p;
 			cold.label_end = p;
@@ -4044,6 +4050,21 @@ export class PFMParser {
 			if (p > to) return null;
 		}
 		return text + string_slice.call(source, p - base, to - base);
+	}
+
+	/** whether a line of the label between from and to leaves a block quote, leaving a list item is fine */
+	private label_leaves_quote(from: number, to: number): boolean {
+		const source = this.source;
+		const base = this.source_base;
+		const frames = this.frames.length;
+		let lf = string_index_of.call(source, '\n', from - base);
+		while (lf !== -1 && lf + base < to) {
+			const kept = this.line_start(lf + base + 1);
+			if (kept < frames && this.quote_ends(kept)) return true;
+			if (this.line_pos > to) return true;
+			lf = string_index_of.call(source, '\n', lf + 1);
+		}
+		return false;
 	}
 
 	/** a block quote is among the frames from kept on, a line that continues only kept frames ends it */
@@ -7282,7 +7303,11 @@ export class PFMParser {
 	/** true when the next line goes on with the block, a backslash before any other linefeed is text */
 	private lf_continues(lf: number): boolean {
 		// a directive label ends at its bracket, no line in it ends a block
-		if (this.inline_range_parse) return true;
+		if (this.inline_range_parse) {
+			// the caller skips the quote markers of the next line up to line_pos
+			if (this.block_quote_depth > 0) this.line_start(lf + 1);
+			return true;
+		}
 		if (this.in_heading || this.in_table) return false;
 		return this.para_line(lf) === 0;
 	}
