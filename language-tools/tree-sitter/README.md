@@ -24,7 +24,9 @@ pnpm --filter @mdsvex/tree-sitter test
 pnpm --filter @mdsvex/tree-sitter parse path/to/file.svx
 ```
 
-Run `generate` after any change to `grammar.js`, and commit the files it writes. `test` compiles the parser with the system C compiler. `tree-sitter fuzz` from this directory edits the corpus inputs at random and checks that incremental parses match fresh ones.
+Run `generate` after any change to `grammar.js`, and commit the files it writes. `test` compiles the parser with the system C compiler. `pnpm --filter @mdsvex/tree-sitter fuzz` edits the corpus inputs at random and checks that incremental parses match fresh ones.
+
+The scripts download the `tree-sitter` binary the first time one of them runs. An install does not, so nothing else in the repo waits on it.
 
 ## How it parses
 

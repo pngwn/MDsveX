@@ -36,9 +36,10 @@
 		}
 	],
 	"scripts": {
-		"generate": "tree-sitter generate",
-		"test": "tree-sitter test",
-		"parse": "tree-sitter parse"
+		"generate": "node cli.mjs generate",
+		"test": "node cli.mjs test",
+		"parse": "node cli.mjs parse",
+		"fuzz": "node cli.mjs fuzz"
 	},
 	"devDependencies": {
 		"tree-sitter-cli": "^0.27.1"
