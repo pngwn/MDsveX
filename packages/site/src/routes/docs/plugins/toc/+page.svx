@@ -21,13 +21,13 @@ import Page, { plugin_data } from './getting-started.svx';
 
 plugin_data.toc.headings;
 // [
-//   { depth: 2, id: 'install', text: 'Install', position: { start, end } },
-//   { depth: 3, id: 'with-pnpm', text: 'With pnpm', position: { start, end } },
-//   { depth: 2, id: 'configure', text: 'Configure', position: { start, end } }
+//   { depth: 2, id: 'install', text: 'Install' },
+//   { depth: 3, id: 'with-pnpm', text: 'With pnpm' },
+//   { depth: 2, id: 'configure', text: 'Configure' }
 // ]
 ```
 
-`text` is what a reader sees, without markup, and `position` is where the heading is in the source. A document with nothing to list has no `toc` key. `toc_tree(headings)`, from the same package, nests the list, each heading under the nearest less deep one before it.
+`text` is what a reader sees, without markup, and with `toc({ positions: true })` each entry also has a `position`, where the heading is in the source. A document with nothing to list has no `toc` key. `toc_tree(headings)`, from the same package, nests the list, each heading under the nearest less deep one before it.
 
 **It needs [`heading_ids`](/docs/reference/options#heading_ids).** The plugin makes no ids of its own. With the option off, the compile of a document that has a heading to list fails with a `TocError`. A heading left without an id, such as `## {title}`, is left out with a warning.
 

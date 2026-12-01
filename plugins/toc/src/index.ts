@@ -16,6 +16,8 @@ export interface TocOptions {
 	min_depth?: number;
 	/** the deepest heading in the table, 3 by default */
 	max_depth?: number;
+	/** each entry gets where its heading is in the source, off by default */
+	positions?: boolean;
 }
 
 /** what the plugin leaves in `plugin_data.toc`, a document with no entry has no such key */
@@ -114,7 +116,8 @@ function close_heading(
 	node: NodeView,
 	ctx: PluginContext,
 	min: number,
-	max: number
+	max: number,
+	positions: boolean
 ): void {
 	// a plugin may have made it something else, a label of tabs say
 	if (node.type !== 'heading' || is_marked(node)) return;
@@ -144,7 +147,7 @@ function close_heading(
 		return;
 	}
 	const heading: TocHeading = { depth, id, text };
-	const position = node.position;
+	const position = positions ? node.position : undefined;
 	if (position !== undefined && position.end !== undefined) {
 		heading.position = {
 			start: { ...position.start },
@@ -196,6 +199,7 @@ function finish(_root: NodeView, ctx: PluginContext): void {
 export function toc(options: TocOptions = {}): Bundle {
 	const min = depth_option('min_depth', options.min_depth, 2);
 	const max = depth_option('max_depth', options.max_depth, 3);
+	const positions = options.positions === true;
 	if (min > max) {
 		throw new TocError(
 			'option',
@@ -227,7 +231,7 @@ export function toc(options: TocOptions = {}): Bundle {
 		parse: {
 			heading: {
 				parse(node, ctx) {
-					return () => close_heading(node, ctx, min, max);
+					return () => close_heading(node, ctx, min, max, positions);
 				},
 			},
 			document: finish,

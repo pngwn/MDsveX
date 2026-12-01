@@ -13,7 +13,7 @@ export interface TocHeading {
 	id: string;
 	/** the text a reader sees, without markup */
 	text: string;
-	/** where the heading is in the source, a tree built from the wire has none */
+	/** where the heading is in the source, with the positions option, a tree built from the wire has none */
 	position?: { start: TocPoint; end: TocPoint };
 }
 
