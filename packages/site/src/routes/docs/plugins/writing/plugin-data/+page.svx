@@ -42,7 +42,8 @@ This is the second one.
 :::
 
 :::edges
-- **`ctx.data` is read-only.** Assigning to it throws a `TypeError`, and what it holds is frozen.
+- **`ctx.data` is read-only.** Assigning to it throws a `TypeError`, and a list it holds is frozen.
+- **A value is kept as written, not copied.** Change no object after `ctx.set` or `ctx.add` has it, or the data changes with it.
 - **The values are JSON**: plain objects, arrays, strings, finite numbers, booleans and `null`. Anything else, such as a `Date`, a `Map`, `NaN` or a function, throws a `PluginDataError` from the write, with the plugin, the key, the path of the value, `headings[2].id`, and where the node is. A key that holds `undefined` is left out.
 :::
 ::::

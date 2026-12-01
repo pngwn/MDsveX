@@ -82,31 +82,30 @@ class Bad {
 }
 
 /** a throw leaves keys in place, the error path is made from them */
-function copy(
+function check(
 	value: unknown,
 	keys: (string | number)[],
 	open: unknown[]
-): Json {
-	if (value === null) return null;
+): void {
+	if (value === null) return;
 	const type = typeof value;
-	if (type === 'string' || type === 'boolean') return value as Json;
+	if (type === 'string' || type === 'boolean') return;
 	if (type === 'number') {
-		if (Number.isFinite(value)) return value as number;
+		if (Number.isFinite(value)) return;
 		throw new Bad(found_of(value));
 	}
 	if (type !== 'object') throw new Bad(found_of(value));
 	if (open.includes(value)) throw new Bad('a reference to an object it is in');
 	if (Array.isArray(value)) {
 		open.push(value);
-		const out: Json[] = [];
 		// by index, a hole reads as undefined
 		for (let i = 0; i < value.length; i++) {
 			keys.push(i);
-			out.push(copy(value[i], keys, open));
+			check(value[i], keys, open);
 			keys.pop();
 		}
 		open.pop();
-		return freeze(out);
+		return;
 	}
 	const proto = get_proto(value);
 	if (proto !== null && proto !== object_proto) throw new Bad(found_of(value));
@@ -114,17 +113,15 @@ function copy(
 		throw new Bad('a symbol key');
 	open.push(value);
 	const object = value as Record<string, unknown>;
-	const out: Record<string, Json> = {};
 	for (const key of Object.keys(object)) {
 		const member = object[key];
 		// json leaves the key out, which reads the same
 		if (member === undefined) continue;
 		keys.push(key);
-		out[key] = copy(member, keys, open);
+		check(member, keys, open);
 		keys.pop();
 	}
 	open.pop();
-	return freeze(out);
 }
 
 /** where a value is under the key, headings[2].id */
@@ -137,8 +134,11 @@ function path_of(key: string, keys: (string | number)[]): string {
 	return path;
 }
 
-/** the copy of a value, frozen, a PluginDataError for one json can not hold */
-export function json_copy(
+/**
+ * the value as written once json can hold it, not copied, so a plugin
+ * changes no value it wrote, a PluginDataError for one json can not hold
+ */
+export function json_checked(
 	value: unknown,
 	plugin: string,
 	key: string,
@@ -146,7 +146,8 @@ export function json_copy(
 ): Json {
 	const keys: (string | number)[] = [];
 	try {
-		return copy(value, keys, []);
+		check(value, keys, []);
+		return value as Json;
 	} catch (e) {
 		if (!(e instanceof Bad)) throw e;
 		throw new PluginDataError(

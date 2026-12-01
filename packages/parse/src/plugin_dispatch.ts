@@ -17,7 +17,7 @@ import {
 	NO_OWNER,
 	PluginCache,
 	is_absolute,
-	json_copy,
+	json_checked,
 	type DataChange,
 	type Json,
 } from './plugin_data.js';
@@ -1849,7 +1849,9 @@ export class PluginDispatcher
 			);
 		}
 		if (task.dropped) return;
-		const copy = json_copy(value, plugin, key, () => this.position(task.node));
+		const copy = json_checked(value, plugin, key, () =>
+			this.position(task.node)
+		);
 		// the kind of the key is checked when it applies, as another owner may write it first
 		task.record({ kind: OpKind.Data, key, value: copy, list });
 	}
@@ -1935,7 +1937,9 @@ export class PluginDispatcher
 		if (running === NONE && !this.sequential_pass) {
 			throw new TypeError(NO_HANDLER('ctx.' + (list ? 'add' : 'set')));
 		}
-		const copy = json_copy(value, bag.name, key, () => this.position(running));
+		const copy = json_checked(value, bag.name, key, () =>
+			this.position(running)
+		);
 		this.write_copy(bag, key, copy, list);
 	}
 

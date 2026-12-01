@@ -209,13 +209,10 @@ describe('ctx.data is read-only', () => {
 		).toThrow(/ctx\.set/);
 	});
 
-	it('what it holds is frozen', () => {
+	it('a list it holds is frozen', () => {
 		expect(attempt((ctx) => (ctx.data.list as Json[]).push(2))).toThrow(
 			TypeError
 		);
-		expect(
-			attempt((ctx) => ((ctx.data.value as Record<string, Json>).a = 2))
-		).toThrow(TypeError);
 	});
 
 	it('it spreads and stringifies as a plain object', () => {
@@ -234,7 +231,7 @@ describe('ctx.data is read-only', () => {
 	});
 });
 
-describe('values are checked, copied and frozen when written', () => {
+describe('values are checked when written and kept as written', () => {
 	const bad = (value: () => unknown, source = '# a\n') => {
 		const errors: unknown[] = [];
 		for (const [name, run] of PATHS) {
@@ -318,20 +315,17 @@ describe('values are checked, copied and frozen when written', () => {
 		).toThrow(expect.objectContaining({ path: 'list[0]', key: 'list' }));
 	});
 
-	it('a change to the value after the write changes nothing', () => {
+	it('the value is the object written, not a copy', () => {
+		const entry = { tags: ['x'] };
 		const data = data_of('# a\n', () => [
 			writer('heading', 'open', (_n, ctx) => {
-				const entry = { tags: ['x'] };
 				ctx.add('list', entry);
 				ctx.set('value', entry);
-				entry.tags.push('y');
 			}),
 		]);
-		expect(data).toEqual({
-			p: { list: [{ tags: ['x'] }], value: { tags: ['x'] } },
-		});
+		expect(data!.p.value).toBe(entry);
+		expect((data!.p.list as Json[])[0]).toBe(entry);
 		expect(Object.isFrozen(data!.p.list)).toBe(true);
-		expect(Object.isFrozen((data!.p.value as any).tags)).toBe(true);
 	});
 
 	it('a key json leaves out is left out', () => {
