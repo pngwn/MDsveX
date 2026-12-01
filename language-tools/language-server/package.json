@@ -40,7 +40,7 @@
 	},
 	"devDependencies": {
 		"@volar/test-utils": "^2.4.28",
-		"svelte": "^5.0.0",
+		"svelte": "^5.59.2",
 		"typescript": "^5.0.0"
 	},
 	"peerDependencies": {

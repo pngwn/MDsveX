@@ -33,7 +33,7 @@
 		"temml": "^0.14.0"
 	},
 	"devDependencies": {
-		"svelte": "^5.0.0",
+		"svelte": "^5.59.2",
 		"typescript": "^5.0.0"
 	},
 	"peerDependencies": {

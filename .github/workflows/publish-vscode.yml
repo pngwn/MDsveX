@@ -27,7 +27,7 @@ jobs:
     env:
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Check for an unpublished version
         id: check
@@ -45,7 +45,7 @@ jobs:
       - if: steps.check.outputs.publish == 'true'
         run: npm i -g pnpm@10.33.0
       - if: steps.check.outputs.publish == 'true'
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: 'pnpm'
@@ -62,7 +62,7 @@ jobs:
         if: steps.check.outputs.publish == 'true'
         run: pnpm --filter vscode-pfm package
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.check.outputs.publish == 'true'
         with:
           name: vscode-pfm-${{ steps.package.outputs.version }}
