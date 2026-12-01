@@ -5,7 +5,7 @@
   "description": "",
   "main": "index.js",
   "devDependencies": {
-    "svelte": "^5.55.2"
+    "svelte": "^5.59.2"
   },
   "scripts": {
     "test": "node -e \"console.error('Error: no test specified'); process.exit(1)\""

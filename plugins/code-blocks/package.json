@@ -73,7 +73,7 @@
 		"@sveltejs/vite-plugin-svelte": "^6.2.4",
 		"mdsvex": "workspace:^",
 		"npm-run-all2": "^7.0.2",
-		"svelte": "^5.55.0",
+		"svelte": "^5.59.2",
 		"vite": "^7.3.1"
 	}
 }
