@@ -59,13 +59,29 @@
 	   centres beat into soft round dots where they cross, with a little shade at
 	   the top and the foot. Fixed, so the page scrolls over it. The rings take
 	   either theme's ink; the shade always darkens */
-	:global(.design-frame:has(.cover)) {
+	/* on the root, webkit composites a fixed root background but repaints the whole page for any other */
+	:global(html:has(.cover)) {
+		background-color: var(--paper);
 		background-image:
 			repeating-radial-gradient(circle at 13% 27%, color-mix(in srgb, var(--ink) 1.2%, transparent) 0 1px, transparent 1px 3px),
 			repeating-radial-gradient(circle at 71% 63%, color-mix(in srgb, var(--ink) 1%, transparent) 0 1px, transparent 1px 4px),
 			radial-gradient(at 50% 0%, light-dark(rgb(18 19 24 / 0.04), rgb(0 0 0 / 0.2)), transparent 45%),
 			radial-gradient(at 50% 100%, light-dark(rgb(18 19 24 / 0.05), rgb(0 0 0 / 0.25)), transparent 50%);
 		background-attachment: fixed;
+	}
+
+	/* the root sits outside the frame, so it takes a forced theme from it */
+	:global(html:has(.design-frame[data-theme='light'] .cover)) {
+		color-scheme: light;
+	}
+
+	:global(html:has(.design-frame[data-theme='dark'] .cover)) {
+		color-scheme: dark;
+	}
+
+	:global(html:has(.cover) body),
+	:global(html:has(.cover) .design-frame) {
+		background: none;
 	}
 
 	/* v7 set its page at 16px with the browser's line height */
