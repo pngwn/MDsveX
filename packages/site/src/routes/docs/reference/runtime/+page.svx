@@ -1,0 +1,197 @@
+---
+title: Runtime API
+order: 4.5
+---
+# Runtime API
+
+`mdsvex/Markdown.svelte` and `mdsvex/runtime` draw a markdown string where they run, whole or as it arrives, with no compile. This page lists what they export. [Rendering at runtime](/docs/guides/at-runtime) shows when to use each, and [what a runtime render leaves out](/docs/guides/at-runtime#what-a-runtime-render-leaves-out).
+
+| export | from | what it is |
+| --- | --- | --- |
+| `Markdown` | `mdsvex/Markdown.svelte` | a Svelte component that draws a string or a stream |
+| `MarkdownStream` | `mdsvex/runtime` | the document behind that component, to draw yourself |
+| `render_html`, `render_html_async` | `mdsvex/runtime` | a whole string to HTML |
+| `HtmlStream` | `mdsvex/runtime` | HTML block by block as the document arrives |
+
+`mdsvex/runtime` imports no Svelte and no Vite. `svelte` is an optional peer of `mdsvex`, needed only for the component.
+
+::marks
+
+## Options
+
+::::plate[`RuntimeOptions` and `HtmlOptions`](mark="{ }", tone=other)
+Every entry takes these, each with the shape the option of the same name has for [`compile`](/docs/reference/compile):
+
+| option | type | default |
+| --- | --- | --- |
+| [`heading_ids`](/docs/reference/options#heading_ids) | `boolean \| { slug }` | off |
+| [`smart_punctuation`](/docs/reference/options#smart_punctuation) | `boolean \| { quotes, dashes, ellipses }` | off |
+| `plugins` | `ParsePlugin[]` | none |
+| `directive_handlers` | `DirectiveTable[]` | none |
+
+`render_html`, `render_html_async` and `HtmlStream` take two more, which the component takes as props:
+
+| option | type | default |
+| --- | --- | --- |
+| [`highlight`](/docs/reference/highlighting#highlighting-with-compile) | a highlighter, `false` or `null` | code is drawn plain |
+| [`math`](/docs/reference/math#math-with-compile) | a math renderer, `false` or `null` | math is drawn as code |
+
+:::edges
+- A plugin gets `undefined` from `ctx.frontmatter`, and `ctx.read` and `ctx.resolve` throw.
+- `highlight` and `math` are synchronous. Load the languages and the math renderer first.
+:::
+::::
+
+## `Markdown.svelte`
+
+::::plate[Props](mark="<M />", tone=comp)
+```svelte
+<script>
+	import Markdown from 'mdsvex/Markdown.svelte';
+</script>
+
+<Markdown source={text} streaming={!done} heading_ids />
+```
+
+| prop | type | default |
+| --- | --- | --- |
+| `source` | `string \| AsyncIterable<string>` | `''` |
+| `streaming` | `boolean` | `false` |
+| `components` | `Record<string, Component>` | none |
+| `directives` | `Record<string, Component>` | none |
+| [`component_mode`](/docs/reference/options#component_mode) | `'markdown' \| 'all'` | `'all'` |
+| `highlight`, `math` | as the options above | none |
+| `heading_ids`, `smart_punctuation`, `plugins`, `directive_handlers` | as the options above | none |
+
+:::notes
+- **`source`** as a string is the whole document, or with `streaming` what has arrived of it. An async iterable gives its pieces and is read once.
+- **`streaming`** says the string is not complete. Set it to `false` once the last character is in.
+- **`components`** maps a tag to a component: an element such as `h2`, or a tag with a capital such as `Counter`. A component gets [the props of a replacement](/docs/guides/components#element-props).
+- **`directives`** maps a directive's name to a component, which gets [its args, label and body](/docs/guides/directives#directive-props).
+:::
+
+:::edges
+- A string is drawn on the server. An async iterable is read in the browser only.
+- A string that does not start with the one before it starts the document again.
+- A change to `heading_ids`, `smart_punctuation`, `plugins` or `directive_handlers` parses the document again from the text it has. The other props draw again only what they affect.
+:::
+::::
+
+## `MarkdownStream`
+
+::::plate[A document for `Node`](mark="new", tone=expr)
+The state the component keeps, for a view of your own. It holds a tree that `Node` from `@mdsvex/render/Node.svelte` draws:
+
+```js
+import { MarkdownStream } from 'mdsvex/runtime';
+
+const doc = new MarkdownStream({ heading_ids: true });
+const stop = doc.on_change(() => draw(doc.blocks));
+
+doc.write('# Hello\n\nsome *te');
+doc.write('xt*\n');
+await doc.end();
+```
+
+| member | what it does |
+| --- | --- |
+| `new MarkdownStream(options?)` | an empty document, takes `RuntimeOptions` |
+| `write(chunk)` | takes the next piece |
+| `end()` | finishes the document, a promise when a plugin [deferred work](/docs/plugins/writing/deferred-work), else `undefined` |
+| `set(source, open?)` | the document as one string, feeds what is new or starts again, `open` is `true` while it may still grow |
+| `configure(options)` | other options, parses again what was written |
+| `reset()` | an empty document again |
+| `on_change(listener)` | calls `listener` after each change, returns a function that stops it |
+| `destroy()` | stops following plugins and drops the listeners |
+
+| property | what it holds |
+| --- | --- |
+| `blocks` | `{ idx, v }` for each child of the root, a new array after each change |
+| `buffer` | the tree, `null` until the first write |
+| `source` | everything written so far |
+| `footnotes` | the footnotes of the document, or `null` |
+| `text` | a function from a text node to the text the page shows |
+| `data` | what plugins wrote, by plugin name, or `undefined` |
+| `generation` | a number that goes up each time the document starts again |
+| `ended` | `true` once `end` ran |
+
+:::notes
+- Each `Node` takes `buf={doc.buffer}`, `idx`, `source={doc.source}`, `footnotes={doc.footnotes}` and `text={doc.text}`.
+- Key a block by its `idx` and then by its `v`, and the whole list by `generation`. A block that has closed is then never drawn again.
+- Without `text`, `Node` draws quotes as written, whatever `smart_punctuation` is.
+:::
+
+:::edges
+- A `write` after `end` needs a `reset` first. `set` does that itself.
+- `configure` with options that hold the same values does nothing.
+:::
+::::
+
+## `render_html`
+
+::::plate[A string to HTML](mark="html", tone=comp)
+```js
+import { render_html, render_html_async } from 'mdsvex/runtime';
+
+const html = render_html(source, { heading_ids: true });
+const waited = await render_html_async(source, { plugins });
+```
+
+| function | returns |
+| --- | --- |
+| `render_html(source, options?)` | `string` |
+| `render_html_async(source, options?)` | `Promise<string>` |
+
+:::notes
+- Both take `HtmlOptions`.
+- The HTML is what a compiled page shows, with a brace in code as a brace.
+:::
+
+:::edges
+- `render_html` throws for a plugin that [defers work](/docs/plugins/writing/deferred-work) or has a hook that waits. `render_html_async` waits for it.
+- Both throw where a highlighter or a math renderer throws.
+- Nothing is sanitized, and HTML in the source is written out as it is.
+- A component tag, an expression and a block show as written. A directive draws its body unless a plugin or a handler makes something of it.
+:::
+::::
+
+## `HtmlStream`
+
+::::plate[HTML block by block](mark="[i]", tone=list)
+```js
+import { HtmlStream } from 'mdsvex/runtime';
+
+const doc = new HtmlStream({ heading_ids: true });
+
+for await (const chunk of chunks) patch(doc.write(chunk));
+patch(await doc.settle());
+```
+
+| member | what it does |
+| --- | --- |
+| `new HtmlStream(options?)` | an empty document, takes `HtmlOptions` |
+| `write(chunk)` | takes the next piece, returns an update |
+| `end()` | finishes the document, returns an update at once |
+| `settle()` | finishes the document and waits for what plugins deferred, a promise of an update |
+| `on_change(listener)` | hands `listener` an update when deferred work changes a block between two writes, returns a function that stops it |
+| `destroy()` | stops following plugins and drops the listeners |
+| `blocks` | every block as the last update left it |
+| `html` | the whole document so far, as one string |
+| `data` | what plugins wrote, by plugin name, or `undefined` |
+
+An update is `{ blocks, changed }`:
+
+| field | type | what it holds |
+| --- | --- | --- |
+| `blocks` | `{ idx, html }[]` | each child of the root in order, `idx` is its node |
+| `changed` | `number[]` | the places in `blocks` that are new or have other HTML than the update before |
+
+:::notes
+- A page replaces the blocks `changed` names and removes those past the end of `blocks`.
+:::
+
+:::edges
+- A highlighter or a math renderer that throws draws the code plain, since half a fence often does not parse.
+- An open fence is highlighted again on every chunk.
+:::
+::::
