@@ -16,7 +16,7 @@
 <div class="switch {look}">
 	<button type="button" role="switch" aria-checked={reading.on} onclick={() => reading.set(!reading.on)}>
 		<span class="track" aria-hidden="true"><span class="knob"></span></span>
-		<span class="what">Default example view</span>
+		<span class="what">View</span>
 	</button>
 	<span class="note">{reading.on ? 'Annotated source' : 'Source'}</span>
 </div>

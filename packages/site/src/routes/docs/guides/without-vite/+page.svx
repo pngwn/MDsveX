@@ -8,6 +8,8 @@ The Vite plugin reads files, finds the names your modules export, serves modules
 
 Import the compiler from `mdsvex/compile`, highlighting from `mdsvex/highlight` and math from `mdsvex/math`. None of them loads Vite or a Node builtin, and neither does `mdsvex/host`, which holds the pieces of the plugin a host needs beside the compiler. The root `mdsvex` is the Vite plugin, and its types import `vite`, so take `compile` from `mdsvex/compile` in a project without Vite.
 
+To show a document with no compile at all, as text that arrives while the page is open needs, see [rendering at runtime](/docs/guides/at-runtime).
+
 ::marks
 
 ## What a host supplies

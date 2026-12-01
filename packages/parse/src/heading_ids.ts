@@ -185,6 +185,14 @@ export class HeadingIds {
 		this.moved = null;
 	}
 
+	/**
+	 * the source so far of a document whose end is not known at its start,
+	 * before each feed, the value ranges of the next headings index it
+	 */
+	extend(source: string): void {
+		this.source = source;
+	}
+
 	/** the heading at index closed, every child of it is in the buffer */
 	close(buf: NodeBuffer, index: number): void {
 		if (index === this.last) return this.again(buf, index);

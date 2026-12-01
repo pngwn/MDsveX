@@ -371,7 +371,7 @@ mdsvex({ heading_ids: true, parse_plugins: [anchors] });
 :::
 ::::
 
-A [replacement](/docs/guides/components) for a heading gets the `id` as a prop. `compile()` takes the option too. A streaming render makes the same ids as the heading arrives: `make_heading_ids()` from `mdsvex/compile`, given a `slug` or not, goes to the builder with `set_headings`. The editor reads the option from the manifest the plugin writes, or from `heading_ids: true` in an `mdsvex.config.json`, which can't hold a `slug` function.
+A [replacement](/docs/guides/components) for a heading gets the `id` as a prop. `compile()` takes the option too, and so does a [render at runtime](/docs/guides/at-runtime). A streaming render wired by hand makes the same ids as the heading arrives: `make_heading_ids()` from `mdsvex/compile`, given a `slug` or not, goes to the builder with `set_headings`. The editor reads the option from the manifest the plugin writes, or from `heading_ids: true` in an `mdsvex.config.json`, which can't hold a `slug` function.
 
 ## `smart_punctuation`
 

@@ -20,6 +20,15 @@
 			"types": "./dist/math.d.ts",
 			"default": "./dist/math.js"
 		},
+		"./runtime": {
+			"types": "./dist/runtime.d.ts",
+			"default": "./dist/runtime.js"
+		},
+		"./Markdown.svelte": {
+			"types": "./src/Markdown.svelte",
+			"svelte": "./src/Markdown.svelte",
+			"default": "./src/Markdown.svelte"
+		},
 		"./host": {
 			"types": "./dist/host.d.ts",
 			"default": "./dist/host.js"
@@ -44,12 +53,13 @@
 	"scripts": {
 		"build": "run-s build:tsc build:vite build:copy-dts",
 		"build:tsc": "tsc",
-		"build:vite": "vite build --config vite.config.build.ts",
+		"build:vite": "vite build --config vite.config.build.ts && vite build --config vite.config.runtime.ts",
 		"build:copy-dts": "shx cp tsc/*.d.ts dist/",
 		"test": "vitest . **/*.spec.ts"
 	},
 	"files": [
 		"dist/*",
+		"src/Markdown.svelte",
 		"globals.d.ts"
 	],
 	"keywords": [
@@ -98,12 +108,16 @@
 		"temml": "^0.14.0"
 	},
 	"peerDependencies": {
+		"svelte": "^5.7.0",
 		"vite": ">=6.0.0",
 		"@twinkleplop/twoslash": "^0.3.1",
 		"@twinkleplop/twoslash-svelte": "^0.3.1",
 		"katex": ">=0.16.0"
 	},
 	"peerDependenciesMeta": {
+		"svelte": {
+			"optional": true
+		},
 		"vite": {
 			"optional": true
 		},

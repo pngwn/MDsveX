@@ -57,7 +57,9 @@
 	},
 	"pnpm": {
 		"onlyBuiltDependencies": [
-			"esbuild",
+			"esbuild"
+		],
+		"ignoredBuiltDependencies": [
 			"tree-sitter-cli"
 		],
 		"overrides": {

@@ -1,0 +1,272 @@
+---
+title: Rendering at runtime
+order: 6.25
+---
+<script>
+	import RuntimeDemo from '$lib/docs/RuntimeDemo.svelte';
+</script>
+
+# Rendering at runtime
+
+[`compile`](/docs/reference/compile) turns a document into Svelte source, which a build then compiles. That suits a file in your project. It does not suit text that only exists while the page is open: a reply from a model, a comment, a field from a CMS, a preview beside an editor.
+
+For that text, `mdsvex/Markdown.svelte` and `mdsvex/runtime` parse a string and draw it where they run, in a browser or on a server, with no compile and no Svelte compiler. They read the same markdown, take the same options and run the same plugins as a compiled page. This box is one:
+
+<RuntimeDemo />
+
+A runtime render draws a document, it does not run one. See [what it leaves out](/docs/guides/at-runtime#what-a-runtime-render-leaves-out) before you choose it.
+
+## In a Svelte app
+
+::::plate[A whole string](mark="source", tone=comp)
+Pass the text as `source`:
+
+```svelte
+<script>
+	import Markdown from 'mdsvex/Markdown.svelte';
+
+	let { post } = $props();
+</script>
+
+<Markdown source={post.body} heading_ids smart_punctuation />
+```
+
+:::notes
+- A string is parsed when the component is made, so it is in the HTML the server sends.
+- A new string draws a new document.
+:::
+::::
+
+::::plate[A string that grows](mark="+=", tone=text)
+A chat keeps the text of a reply and adds to it as it arrives. Pass that string, and set `streaming` until its last character is in:
+
+```svelte
+<Markdown source={message.text} streaming={!message.done} />
+```
+
+:::notes
+- Only what is new goes to the parser. A block that has closed is not drawn again, so a long reply costs no more per chunk than a short one.
+- The line being written is drawn as it grows, with what it has so far: an emphasis that has not closed yet is already emphasis.
+- `streaming` going to `false` finishes the document. Until then a last line with no line end may still change.
+:::
+
+:::edges
+- A string that does not start with the one before it is a new document, and everything is drawn again.
+:::
+::::
+
+::::plate[A stream of chunks](mark="await", tone=expr)
+`source` also takes an async iterable of strings, which is what the body of a `fetch` is:
+
+```svelte
+<script>
+	import Markdown from 'mdsvex/Markdown.svelte';
+
+	let { url } = $props();
+
+	const chunks = $derived(
+		fetch(url).then((response) =>
+			response.body.pipeThrough(new TextDecoderStream())
+		)
+	);
+</script>
+
+{#await chunks then source}
+	<Markdown {source} />
+{/await}
+```
+
+:::notes
+- The component reads it once and finishes the document at its end.
+- When the component goes away, or gets another `source`, it returns the iterator, which cancels a `fetch` body.
+:::
+
+:::edges
+- An iterable draws nothing on the server, which can't wait for it.
+:::
+::::
+
+::::plate[The options of `compile`](mark="{ }", tone=other)
+The component takes these props, each with the shape the option of the same name has for `compile` and the Vite plugin:
+
+| prop | what it does |
+| --- | --- |
+| [`heading_ids`](/docs/reference/options#heading_ids) | gives each heading an id |
+| `smart_punctuation` | curls quotes and makes dashes and ellipses |
+| `plugins` | the [plugins](/docs/plugins/writing/bundles) to run |
+| `directive_handlers` | handlers for directives, as [a plugin's](/docs/guides/directives#directives-from-a-plugin) |
+| `highlight` | [highlights](/docs/reference/highlighting#highlighting-with-compile) fences |
+| `math` | [renders math](/docs/reference/math#math-with-compile) |
+| `components` | a component for an element or a tag, by its name |
+| `directives` | a component for a directive, by its name |
+| [`component_mode`](/docs/reference/options#component_mode) | `'markdown'` leaves HTML written in the source as it is |
+
+:::notes
+- **`highlight` and `math` are synchronous,** and `load_math` and the languages of a highlighter are not. Leave the prop `undefined` until they have loaded, then set it. The code and math already on the page are drawn again where they stand.
+- **`component_mode` is `'all'` here** unless you set it, where `compile` starts at `'markdown'`.
+- **A plugin's data** reaches a component through the same context as on a compiled page, and follows the document as it grows. See [plugin data](/docs/plugins/writing/plugin-data).
+- **Any of them may change while the page is open.** When `heading_ids`, `smart_punctuation` or `plugins` change, the document is parsed again from the text it has, in the middle of a stream too. The other props only draw again what they affect.
+- How code, math, components and footnotes behave while a block is still being written is listed under [packages](/docs/reference/packages#parser-and-renderer).
+:::
+::::
+
+::::plate[Drawing it yourself](mark="new", tone=expr)
+The component is a `MarkdownStream` and an `each` block. Use the stream directly to put something between the blocks, or to feed it from code:
+
+```svelte
+<script>
+	import Node from '@mdsvex/render/Node.svelte';
+	import { MarkdownStream } from 'mdsvex/runtime';
+
+	const doc = new MarkdownStream({ heading_ids: true });
+	let blocks = $state.raw(doc.blocks);
+	doc.on_change(() => (blocks = doc.blocks));
+
+	export const write = (chunk) => doc.write(chunk);
+	export const end = () => doc.end();
+</script>
+
+{#each blocks as block (block.idx)}
+	{#key block.v}
+		<Node
+			buf={doc.buffer}
+			idx={block.idx}
+			source={doc.source}
+			footnotes={doc.footnotes}
+			text={doc.text}
+		/>
+	{/key}
+{/each}
+```
+
+:::notes
+- **`write(chunk)`** takes the next piece and **`end()`** finishes the document. `end` returns a promise when a plugin [deferred work](/docs/plugins/writing/deferred-work).
+- **`set(source, open)`** is the growing string: it writes what is new, or starts again.
+- **`configure(options)`** takes other options and parses again what was written. **`reset()`** starts an empty document.
+- **`blocks`** is a new array after each change. Each entry has the `idx` of its block and a `v` that goes up each time the block changes.
+- **`text`** gives a text node as the page shows it. Without it `Node` draws quotes as written.
+- Key each block by its `idx` and then by its `v`, as here, so a block that has closed is never drawn again.
+:::
+::::
+
+::::plate[Components and directives](mark="<C />", tone=comp)
+A compiled document imports its components. A string can't, so the page that draws it hands them over, each under the name the document uses:
+
+```svelte
+<script>
+	import Markdown from 'mdsvex/Markdown.svelte';
+	import Heading from './Heading.svelte';
+	import Counter from './Counter.svelte';
+	import Callout from './Callout.svelte';
+</script>
+
+<Markdown
+	{source}
+	components={{ h2: Heading, Counter }}
+	directives={{ Callout }}
+/>
+```
+
+```md
+## Drawn by Heading
+
+A <Counter label="clicks" /> in a line.
+
+:::Callout[Take care](kind=warn)
+Drawn by Callout.
+:::
+```
+
+:::notes
+- **An element** takes [the props it gets in a compiled document](/docs/guides/components#element-props), so one component serves both. Code, math, footnotes and the parts of a table are replaced by the same names.
+- **A tag with a capital**, such as `<Counter />`, is drawn by the component of that name whatever `component_mode` is. Its attributes are its props and what is inside it is its `children`.
+- **A directive** takes [its args as props, and its label and body as snippets](/docs/guides/directives#directive-props).
+- A component reads [plugin data](/docs/plugins/writing/plugin-data) from the same context as on a compiled page.
+:::
+
+:::edges
+- An attribute written as an expression, `start={3}`, arrives as the text `3`. Nothing evaluates it.
+- A tag with no component of its name is drawn as an element of that name, which a browser shows as its contents.
+- A directive with no component and no handler draws its body and drops its label.
+- An element with a Svelte directive, such as `bind:` or `use:`, stays a plain element even when it has a replacement.
+:::
+::::
+
+## Without Svelte
+
+::::plate[A whole document as HTML](mark="html", tone=comp)
+`render_html` takes a string and returns HTML. It imports no Svelte, so it runs in any page, a worker or a server:
+
+```js
+import { render_html } from 'mdsvex/runtime';
+import { create_highlight, load_default_languages } from 'mdsvex/highlight';
+
+const highlight = create_highlight({ languages: await load_default_languages() });
+
+element.innerHTML = render_html(source, {
+	heading_ids: true,
+	smart_punctuation: true,
+	highlight
+});
+```
+
+:::notes
+- It takes `heading_ids`, `smart_punctuation`, `plugins`, `directive_handlers`, `highlight` and `math`, as `compile` does.
+- A brace in code is a brace. `compile` writes it as `&#123;`, since Svelte would read it.
+:::
+
+:::edges
+- It is synchronous. For a plugin that [defers work](/docs/plugins/writing/deferred-work) it throws, and `await render_html_async(source, options)` waits for it.
+- It throws where a highlighter or a math renderer throws.
+- It has no `components` and no `directives`, there is no Svelte to draw one. A tag such as `<Counter />` is written out as it stands, and a directive draws its body unless a plugin or a handler makes something of it.
+:::
+::::
+
+::::plate[HTML as it arrives](mark="[i]", tone=list)
+An `HtmlStream` takes the document in pieces. Each `write` returns every block of the document and which of them changed, so the page replaces only those:
+
+```js
+import { HtmlStream } from 'mdsvex/runtime';
+
+const doc = new HtmlStream({ heading_ids: true });
+const shown = [];
+
+function patch({ blocks, changed }) {
+	for (const at of changed) {
+		shown[at] ??= root.appendChild(document.createElement('div'));
+		shown[at].innerHTML = blocks[at].html;
+	}
+	while (shown.length > blocks.length) shown.pop().remove();
+}
+
+for await (const chunk of chunks) patch(doc.write(chunk));
+patch(await doc.settle());
+```
+
+:::notes
+- **`blocks`** holds each child of the document's root as `{ idx, html }`, in order. **`changed`** holds the places in it that are new or have other HTML than the update before.
+- **`end()`** finishes the document and returns an update at once. **`settle()`** does the same and then waits for what plugins deferred.
+- **`on_change(listener)`** hands over an update when deferred work changes a block between two writes.
+- **`doc.html`** is the whole document so far, and `doc.data` what its plugins wrote.
+- The example gives each block a `div`. To keep a selection or a running animation in a block that changes, change its nodes to match the new HTML in place of setting `innerHTML`.
+:::
+
+:::edges
+- A highlighter or a math renderer that throws draws the code plain, since half a fence often does not parse.
+- An open fence is highlighted again on every chunk, however long it gets.
+:::
+::::
+
+## What a runtime render leaves out
+
+::::plate[Nothing in the document runs](mark="{x}", tone=expr)
+A compiled document is a component. A document drawn at runtime is data: the parser reads all of it, and only what needs no compiler is drawn.
+
+:::edges
+- A `<script>` is not the script of a component. Its imports and its state reach nothing in the document, so [pass the components](/docs/guides/at-runtime#in-a-svelte-app) the document uses. It is drawn as the HTML element it is, and so is a `<style>`, which is not scoped.
+- An expression such as `{count}` and a block such as `{#each}` draw nothing in the component, and show as written in `render_html`. An attribute written as an expression is its text.
+- [Templates](/docs/guides/templates), [code that runs](/docs/reference/code-that-runs) and [images as imports](/docs/reference/images) belong to a compile.
+- A plugin gets `undefined` from `ctx.frontmatter`, and `ctx.read` and `ctx.resolve` throw, since no file stands behind the text.
+- HTML written in the document is drawn as it is, attributes and `<script>` too, and nothing is sanitized. A browser runs a script in the HTML a server sent. For text you did not write, sanitize what `render_html` returns, or keep such text away from the component.
+:::
+::::

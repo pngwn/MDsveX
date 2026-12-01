@@ -283,6 +283,7 @@
 		highlight,
 		math,
 		footnotes,
+		text,
 	}: {
 		buf: NodeBuffer;
 		idx: number;
@@ -301,6 +302,12 @@
 		math?: MathRenderer | false | null;
 		/** the footnotes of a ComponentRenderer, without it a reference is its label and a definition is drawn in place */
 		footnotes?: FootnoteIndex | null;
+		/**
+		 * the text of a text node as the page shows it, in place of what the
+		 * buffer holds, how a host that has the source curls quotes, reader_text
+		 * of @mdsvex/parse gives it
+		 */
+		text?: (node: number) => string;
 	} = $props();
 
 	// the key of @mdsvex/render/stream and of a compiled document, Symbol.for so every copy agrees
@@ -753,7 +760,7 @@
 	{#each buf_children(buf, parent_idx) as child_idx (child_idx)}
 		{@const kind = buf.kind_at(child_idx)}
 		{#if kind === K_TEXT}
-			{buf_text(buf, child_idx, source)}
+			{text ? text(child_idx) : buf_text(buf, child_idx, source)}
 		{:else if kind === K_LINE_BREAK}
 			<!-- skip -->
 		{:else}
@@ -768,6 +775,7 @@
 				{highlight}
 				{math}
 				{footnotes}
+				{text}
 			/>
 		{/if}
 	{/each}
@@ -1103,7 +1111,7 @@
 						{#each buf_children(buf, note.node) as child_idx (child_idx)}
 							{@const kind = buf.kind_at(child_idx)}
 							{#if kind === K_TEXT}
-								{buf_text(buf, child_idx, source)}
+								{text ? text(child_idx) : buf_text(buf, child_idx, source)}
 							{:else if kind === K_LINE_BREAK}
 								<!-- skip -->
 							{:else if child_idx === note.paragraph}
@@ -1122,6 +1130,7 @@
 									{highlight}
 									{math}
 									{footnotes}
+									{text}
 								/>
 							{/if}
 						{/each}

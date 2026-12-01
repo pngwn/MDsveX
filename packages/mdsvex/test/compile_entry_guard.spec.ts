@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, '..');
 const packages = resolve(pkg, '..');
 
-const ENTRIES = ['compile.ts', 'math.ts', 'highlight.ts', 'host.ts'];
+const ENTRIES = ['compile.ts', 'math.ts', 'highlight.ts', 'host.ts', 'runtime.ts'];
 
 // bundled into compile.js, so their sources are walked
 const WORKSPACE: Record<string, string> = {
