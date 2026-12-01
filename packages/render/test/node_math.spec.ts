@@ -146,7 +146,7 @@ describe('Node.svelte with a math renderer', () => {
 					DISPLAY + '<math display="block">\\frac{a}{b}</math></div>'
 				)
 				.replace(
-					'<pre><code class="language-math label">x &lt; y</code></pre>',
+					'<pre><code class="language-math">x &lt; y</code></pre>',
 					DISPLAY + '<math display="block">x &lt; y</math></div>'
 				)
 		);

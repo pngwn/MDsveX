@@ -159,7 +159,7 @@ describe('Node.svelte with a highlighter', () => {
 		expect(lit).toBe(
 			plain
 				.replace(
-					'<pre><code class="language-js title=&quot;a b&quot;">let a = 1 &lt; 2;</code></pre>',
+					'<pre><code class="language-js">let a = 1 &lt; 2;</code></pre>',
 					'<pre class="hl"><code><span class="k">let</span> a = 1 &lt; 2;</code></pre>'
 				)
 				.replace(
