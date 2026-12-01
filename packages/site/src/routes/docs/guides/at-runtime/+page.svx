@@ -94,15 +94,16 @@ The component takes these props, each with the shape the option of the same name
 | [`heading_ids`](/docs/reference/options#heading_ids) | gives each heading an id |
 | `smart_punctuation` | curls quotes and makes dashes and ellipses |
 | `plugins` | the [plugins](/docs/plugins/writing/bundles) to run |
+| `directive_handlers` | handlers for directives, as [a plugin's](/docs/guides/directives#directives-from-a-plugin) |
 | `highlight` | [highlights](/docs/reference/highlighting#highlighting-with-compile) fences |
 | `math` | [renders math](/docs/reference/math#math-with-compile) |
-| `components` | a component for an element, as `{ h2: Heading }` |
+| `components` | a component for an element or a tag, by its name |
 | `directives` | a component for a directive, by its name |
-| `component_mode` | `"markdown"` leaves HTML written in the source as it is |
+| [`component_mode`](/docs/reference/options#component_mode) | `'markdown'` leaves HTML written in the source as it is |
 
 :::notes
 - **`highlight` and `math` are synchronous,** and `load_math` and the languages of a highlighter are not. Leave the prop `undefined` until they have loaded, then set it. The code and math already on the page are drawn again where they stand.
-- **A component gets [the props it gets in a compiled document](/docs/guides/components#element-props),** so one component serves both.
+- **`component_mode` is `'all'` here** unless you set it, where `compile` starts at `'markdown'`.
 - **A plugin's data** reaches a component through the same context as on a compiled page, and follows the document as it grows. See [plugin data](/docs/plugins/writing/plugin-data).
 - **Any of them may change while the page is open.** When `heading_ids`, `smart_punctuation` or `plugins` change, the document is parsed again from the text it has, in the middle of a stream too. The other props only draw again what they affect.
 - How code, math, components and footnotes behave while a block is still being written is listed under [packages](/docs/reference/packages#parser-and-renderer).
@@ -148,6 +149,49 @@ The component is a `MarkdownStream` and an `each` block. Use the stream directly
 :::
 ::::
 
+::::plate[Components and directives](mark="<C />", tone=comp)
+A compiled document imports its components. A string can't, so the page that draws it hands them over, each under the name the document uses:
+
+```svelte
+<script>
+	import Markdown from 'mdsvex/Markdown.svelte';
+	import Heading from './Heading.svelte';
+	import Counter from './Counter.svelte';
+	import Callout from './Callout.svelte';
+</script>
+
+<Markdown
+	{source}
+	components={{ h2: Heading, Counter }}
+	directives={{ Callout }}
+/>
+```
+
+```md
+## Drawn by Heading
+
+A <Counter label="clicks" /> in a line.
+
+:::Callout[Take care](kind=warn)
+Drawn by Callout.
+:::
+```
+
+:::notes
+- **An element** takes [the props it gets in a compiled document](/docs/guides/components#element-props), so one component serves both. Code, math, footnotes and the parts of a table are replaced by the same names.
+- **A tag with a capital**, such as `<Counter />`, is drawn by the component of that name whatever `component_mode` is. Its attributes are its props and what is inside it is its `children`.
+- **A directive** takes [its args as props, and its label and body as snippets](/docs/guides/directives#directive-props).
+- A component reads [plugin data](/docs/plugins/writing/plugin-data) from the same context as on a compiled page.
+:::
+
+:::edges
+- An attribute written as an expression, `start={3}`, arrives as the text `3`. Nothing evaluates it.
+- A tag with no component of its name is drawn as an element of that name, which a browser shows as its contents.
+- A directive with no component and no handler draws its body and drops its label.
+- An element with a Svelte directive, such as `bind:` or `use:`, stays a plain element even when it has a replacement.
+:::
+::::
+
 ## Without Svelte
 
 ::::plate[A whole document as HTML](mark="html", tone=comp)
@@ -167,14 +211,14 @@ element.innerHTML = render_html(source, {
 ```
 
 :::notes
-- It takes `heading_ids`, `smart_punctuation`, `plugins`, `highlight` and `math`, as `compile` does.
+- It takes `heading_ids`, `smart_punctuation`, `plugins`, `directive_handlers`, `highlight` and `math`, as `compile` does.
 - A brace in code is a brace. `compile` writes it as `&#123;`, since Svelte would read it.
 :::
 
 :::edges
 - It is synchronous. For a plugin that [defers work](/docs/plugins/writing/deferred-work) it throws, and `await render_html_async(source, options)` waits for it.
 - It throws where a highlighter or a math renderer throws.
-- It has no `components`, there is no Svelte to draw one.
+- It has no `components` and no `directives`, there is no Svelte to draw one. A tag such as `<Counter />` is written out as it stands, and a directive draws its body unless a plugin or a handler makes something of it.
 :::
 ::::
 
@@ -219,10 +263,10 @@ patch(await doc.settle());
 A compiled document is a component. A document drawn at runtime is data: the parser reads all of it, and only what needs no compiler is drawn.
 
 :::edges
-- A `<script>` and the imports in it do nothing, so a component the document imports is not drawn.
-- An expression such as `{count}` and a block such as `{#each}` draw nothing in the component, and show as written in `render_html`.
+- A `<script>` is not the script of a component. Its imports and its state reach nothing in the document, so [pass the components](/docs/guides/at-runtime#in-a-svelte-app) the document uses. It is drawn as the HTML element it is, and so is a `<style>`, which is not scoped.
+- An expression such as `{count}` and a block such as `{#each}` draw nothing in the component, and show as written in `render_html`. An attribute written as an expression is its text.
 - [Templates](/docs/guides/templates), [code that runs](/docs/reference/code-that-runs) and [images as imports](/docs/reference/images) belong to a compile.
-- A plugin that reads `ctx.frontmatter`, or files with `ctx.read`, gets nothing.
-- HTML written in the document is drawn as it is, attributes too, and nothing is sanitized. For text you did not write, sanitize what `render_html` returns, or keep such text away from the component.
+- A plugin gets `undefined` from `ctx.frontmatter`, and `ctx.read` and `ctx.resolve` throw, since no file stands behind the text.
+- HTML written in the document is drawn as it is, attributes and `<script>` too, and nothing is sanitized. A browser runs a script in the HTML a server sent. For text you did not write, sanitize what `render_html` returns, or keep such text away from the component.
 :::
 ::::
