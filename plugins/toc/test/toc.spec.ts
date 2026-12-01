@@ -65,8 +65,22 @@ describe('data', () => {
 		]);
 	});
 
-	test('each heading has its depth, id, text and position', () => {
+	test('each heading has its depth, id and text', () => {
 		const { data } = run('# Title\n\n## One\n\ntext\n\n### Two *words*\n');
+		expect(data).toEqual({
+			toc: {
+				headings: [
+					{ depth: 2, id: 'one', text: 'One' },
+					{ depth: 3, id: 'two-words', text: 'Two words' },
+				],
+			},
+		});
+	});
+
+	test('the positions option adds where each heading is', () => {
+		const { data } = run('# Title\n\n## One\n\ntext\n\n### Two *words*\n', [
+			toc({ positions: true }),
+		]);
 		expect(data).toEqual({
 			toc: {
 				headings: [
@@ -95,7 +109,7 @@ describe('data', () => {
 
 	test('the document exports it as plugin_data', () => {
 		expect(run('## One\n').code).toContain(
-			'export const plugin_data = {"toc":{"headings":[{"depth":2,"id":"one","text":"One","position":'
+			'export const plugin_data = {"toc":{"headings":[{"depth":2,"id":"one","text":"One"}]}};'
 		);
 	});
 
@@ -160,7 +174,7 @@ describe('data', () => {
 	});
 
 	test('a document written with crlf has the lines it was written with', () => {
-		const { data } = run('# T\r\n\r\n## One\r\n');
+		const { data } = run('# T\r\n\r\n## One\r\n', [toc({ positions: true })]);
 		expect((data!.toc as any).headings[0].position.start).toEqual({
 			offset: 5,
 			line: 3,
@@ -652,7 +666,7 @@ describe('every parser path', () => {
 	};
 
 	function setup() {
-		const bundle = toc();
+		const bundle = toc({ positions: true });
 		return {
 			// mdsvex names the parse plugin of a bundle after the bundle
 			plugins: [ids, { name: bundle.name, ...bundle.parse! }],

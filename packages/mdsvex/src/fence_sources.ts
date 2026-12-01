@@ -324,6 +324,34 @@ function no_live(
 		);
 }
 
+/** the info string of a fence, undefined when it has none */
+function info_of(
+	buf: NodeBuffer,
+	node: number,
+	source: string
+): string | undefined {
+	const meta = buf.metadata_at(node);
+	let info = meta?.info as string | undefined;
+	if (!info && meta != null) {
+		const a = meta.info_start as number | undefined;
+		const b = meta.info_end as number | undefined;
+		if (a != null && b != null && b > a) info = source.slice(a, b);
+	}
+	return info;
+}
+
+/** a fence anywhere in the buffer has src= or run in its info */
+function any_flagged(buf: NodeBuffer, source: string): boolean {
+	const size = buf.size;
+	for (let node = 0; node < size; node++) {
+		if ((buf.kind_at(node) as number) !== K_CODE_FENCE) continue;
+		const info = info_of(buf, node, source);
+		if (info && (info.indexOf('src=') !== -1 || info.indexOf(RUN_FLAG) !== -1))
+			return true;
+	}
+	return false;
+}
+
 /**
  * the fences of a document that have src= or the run flag in their meta,
  * null when none has, shows is false for a compile that leaves src= as
@@ -339,6 +367,7 @@ export function source_fences(
 	shows: boolean,
 	runs: boolean
 ): SourceFences | null {
+	if (!any_flagged(buf, source)) return null;
 	let fences: Shown[] | null = null;
 	let needs: SourceNeed[] | null = null;
 	let seen: Set<string> | null = null;
@@ -349,13 +378,7 @@ export function source_fences(
 	while (node !== NONE) {
 		let down = NONE;
 		if ((buf.kind_at(node) as number) === K_CODE_FENCE) {
-			const meta = buf.metadata_at(node);
-			let info = meta?.info as string | undefined;
-			if (!info && meta != null) {
-				const a = meta.info_start as number | undefined;
-				const b = meta.info_end as number | undefined;
-				if (a != null && b != null && b > a) info = source.slice(a, b);
-			}
+			const info = info_of(buf, node, source);
 			if (info) {
 				const space = space_of(info);
 				let lang = space === -1 ? info : info.slice(0, space);

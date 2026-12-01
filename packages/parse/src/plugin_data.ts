@@ -74,70 +74,89 @@ function found_of(value: unknown): string {
 
 /** the first value json can not hold, thrown out of copy */
 class Bad {
-	path: string;
 	found: string;
 
-	constructor(path: string, found: string) {
-		this.path = path;
+	constructor(found: string) {
 		this.found = found;
 	}
 }
 
-function copy(value: unknown, path: string, open: unknown[]): Json {
-	if (value === null) return null;
+/** a throw leaves keys in place, the error path is made from them */
+function check(
+	value: unknown,
+	keys: (string | number)[],
+	open: unknown[]
+): void {
+	if (value === null) return;
 	const type = typeof value;
-	if (type === 'string' || type === 'boolean') return value as Json;
+	if (type === 'string' || type === 'boolean') return;
 	if (type === 'number') {
-		if (Number.isFinite(value)) return value as number;
-		throw new Bad(path, found_of(value));
+		if (Number.isFinite(value)) return;
+		throw new Bad(found_of(value));
 	}
-	if (type !== 'object') throw new Bad(path, found_of(value));
-	if (open.includes(value))
-		throw new Bad(path, 'a reference to an object it is in');
+	if (type !== 'object') throw new Bad(found_of(value));
+	if (open.includes(value)) throw new Bad('a reference to an object it is in');
 	if (Array.isArray(value)) {
 		open.push(value);
-		const out: Json[] = [];
 		// by index, a hole reads as undefined
 		for (let i = 0; i < value.length; i++) {
-			out.push(copy(value[i], `${path}[${i}]`, open));
+			keys.push(i);
+			check(value[i], keys, open);
+			keys.pop();
 		}
 		open.pop();
-		return freeze(out);
+		return;
 	}
 	const proto = get_proto(value);
-	if (proto !== null && proto !== object_proto)
-		throw new Bad(path, found_of(value));
+	if (proto !== null && proto !== object_proto) throw new Bad(found_of(value));
 	if (Object.getOwnPropertySymbols(value).length !== 0)
-		throw new Bad(path, 'a symbol key');
+		throw new Bad('a symbol key');
 	open.push(value);
 	const object = value as Record<string, unknown>;
-	const out: Record<string, Json> = {};
 	for (const key of Object.keys(object)) {
 		const member = object[key];
 		// json leaves the key out, which reads the same
 		if (member === undefined) continue;
-		out[key] = copy(
-			member,
-			IDENT.test(key) ? path + '.' + key : `${path}[${JSON.stringify(key)}]`,
-			open
-		);
+		keys.push(key);
+		check(member, keys, open);
+		keys.pop();
 	}
 	open.pop();
-	return freeze(out);
 }
 
-/** the copy of a value, frozen, a PluginDataError for one json can not hold */
-export function json_copy(
+/** where a value is under the key, headings[2].id */
+function path_of(key: string, keys: (string | number)[]): string {
+	let path = IDENT.test(key) ? key : `[${JSON.stringify(key)}]`;
+	for (const k of keys) {
+		if (typeof k === 'number') path += `[${k}]`;
+		else path += IDENT.test(k) ? '.' + k : `[${JSON.stringify(k)}]`;
+	}
+	return path;
+}
+
+/**
+ * the value as written once json can hold it, not copied, so a plugin
+ * changes no value it wrote, a PluginDataError for one json can not hold
+ */
+export function json_checked(
 	value: unknown,
 	plugin: string,
 	key: string,
 	position: () => Position | undefined
 ): Json {
+	const keys: (string | number)[] = [];
 	try {
-		return copy(value, IDENT.test(key) ? key : `[${JSON.stringify(key)}]`, []);
+		check(value, keys, []);
+		return value as Json;
 	} catch (e) {
 		if (!(e instanceof Bad)) throw e;
-		throw new PluginDataError(plugin, key, e.path, e.found, position());
+		throw new PluginDataError(
+			plugin,
+			key,
+			path_of(key, keys),
+			e.found,
+			position()
+		);
 	}
 }
 

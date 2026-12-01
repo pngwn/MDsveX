@@ -31,9 +31,9 @@ import Page, { plugin_data } from './getting-started.svx';
 
 plugin_data.toc.headings;
 // [
-//   { depth: 2, id: 'install', text: 'Install', position: { start, end } },
-//   { depth: 3, id: 'with-pnpm', text: 'With pnpm', position: { start, end } },
-//   { depth: 2, id: 'configure', text: 'Configure', position: { start, end } },
+//   { depth: 2, id: 'install', text: 'Install' },
+//   { depth: 3, id: 'with-pnpm', text: 'With pnpm' },
+//   { depth: 2, id: 'configure', text: 'Configure' },
 // ]
 ```
 
@@ -46,7 +46,7 @@ It needs Svelte 5.20 or later.
 - **`depth`**, 1 to 6.
 - **`id`**, the id the heading has in the page, so `'#' + id` links to it.
 - **`text`**, the text a reader sees, without markup. Emphasis, links and code are their text, an image is its alt, and a character reference such as `&amp;` is its character. With the `smart_punctuation` option of mdsvex on, the quotes, dashes and ellipses are the ones the heading shows. What only exists once the page runs is not in it: a `{expression}`, a component, a directive.
-- **`position`**, where the heading is in the source, as `{ start, end }` with an `offset`, a `line` from 1 and a `column` from 0 each.
+- **`position`**, with the `positions` option only, where the heading is in the source, as `{ start, end }` with an `offset`, a `line` from 1 and a `column` from 0 each.
 
 The list is flat because that is what the document holds and what is easy to filter. `toc_tree` nests it:
 
@@ -90,10 +90,11 @@ A plugin is not told the options of the compile, so the plugin reads this off th
 toc({
 	min_depth: 1 | 2 | 3 | 4 | 5 | 6, // 2
 	max_depth: 1 | 2 | 3 | 4 | 5 | 6, // 3
+	positions: boolean, // false
 });
 ```
 
-The defaults leave out the `#` title of the page and anything below `###`. A value that is no heading depth throws a `TocError` with the `code` `'option'` when the plugin is made.
+The defaults leave out the `#` title of the page and anything below `###`. `positions` gives each entry the `position` of its heading in the source, for an editor or a tool that maps the list back to it. A value that is no heading depth throws a `TocError` with the `code` `'option'` when the plugin is made.
 
 ## Leaving a heading out
 

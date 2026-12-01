@@ -91,9 +91,10 @@ export interface DocumentContext {
 	/**
 	 * one value under a key, owned by the node whose handler or close callback
 	 * writes it and taken back when that node is revoked, of two owners the
-	 * later one in the document wins, the value is copied and frozen and one
-	 * json can not hold throws a PluginDataError, it is unknown here as an
-	 * interface has no index signature to match json with
+	 * later one in the document wins, the value is kept as written, not copied,
+	 * so change no object once it is written, one json can not hold throws a
+	 * PluginDataError, it is unknown here as an interface has no index
+	 * signature to match json with
 	 */
 	set(key: string, value: unknown): void;
 	/**
