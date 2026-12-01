@@ -131,15 +131,23 @@
 
 .prose th,
 .prose td {
-	padding: 0.5rem 1.25rem 0.5rem 0;
+	padding: 0.625rem 2rem 0.625rem 0;
 	border-bottom: 1px solid var(--staff);
 	text-align: left;
-	vertical-align: top;
+	vertical-align: baseline;
+}
+
+.prose :is(th, td):last-child {
+	padding-right: 0;
+}
+
+.prose tbody tr:last-child > :is(th, td) {
+	border-bottom: 0;
 }
 
 .prose thead th {
-	padding-top: 0;
-	border-bottom-color: var(--ink);
+	padding-block: 0 0.5rem;
+	border-bottom-color: var(--quiet-line);
 	font: 400 0.75rem / 1.4 var(--face-mono);
 	font-variant-ligatures: none;
 	color: var(--quiet);
@@ -190,7 +198,12 @@
 		border-inline: 0;
 	}
 
-	.prose td code {
+	.prose :is(th, td) {
+		padding-right: 1.25rem;
+	}
+
+	/* a name in the first column stays whole, the table scrolls for it */
+	.prose td:not(:first-child) code {
 		white-space: normal;
 	}
 }
