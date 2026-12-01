@@ -1,5 +1,14 @@
 # @mdsvex/language-core
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [[`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`f510ab9`](https://github.com/pngwn/MDsveX/commit/f510ab947e223fe57bc9e0c9b9264baf1a709abf), [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195), [`a7879f0`](https://github.com/pngwn/MDsveX/commit/a7879f04d0f7ae31b6bbfddfd8d1e80a35b5947b), [`6c741b4`](https://github.com/pngwn/MDsveX/commit/6c741b44ca570a690b85d2294b1bbc061602ac01)]:
+  - @mdsvex/render@1.2.0
+  - mdsvex@1.2.0
+  - @mdsvex/source-map@0.1.3
+
 ## 0.1.2
 
 ### Patch Changes

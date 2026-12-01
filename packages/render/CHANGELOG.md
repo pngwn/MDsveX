@@ -1,5 +1,20 @@
 ## 1.0.0-next.0
 
+## 1.2.0
+
+### Minor Changes
+
+- [#1330](https://github.com/pngwn/MDsveX/pull/1330) [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195) Thanks [@pngwn](https://github.com/pngwn)! - A document can now be rendered at runtime in one call, with no `compile` and no Svelte compiler. `mdsvex/Markdown.svelte` is a component that takes a `source` string, or a string that grows with `streaming`, or an async iterable of chunks. `mdsvex/runtime` has `render_html` and `render_html_async` for HTML with no Svelte, `HtmlStream` for HTML that arrives in pieces, and `MarkdownStream`, which the component is built on. All of them take `heading_ids`, `smart_punctuation` and `plugins` as `compile` does. The `Node` component of `@mdsvex/render` takes a `text` prop for the text of a text node, and `HeadingIds` in `@mdsvex/parse` has `extend` for a source that grows.
+
+### Patch Changes
+
+- [#1333](https://github.com/pngwn/MDsveX/pull/1333) [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6) Thanks [@pngwn](https://github.com/pngwn)! - A document that uses none of the directives its plugins bring renders faster, such as a page with no `::toc` compiled with `@mdsvex/plugin-toc`.
+
+- [#1334](https://github.com/pngwn/MDsveX/pull/1334) [`f510ab9`](https://github.com/pngwn/MDsveX/commit/f510ab947e223fe57bc9e0c9b9264baf1a709abf) Thanks [@pngwn](https://github.com/pngwn)! - `Node.svelte` now draws three things as `compile` does. A character reference in text, such as `&amp;`, `&copy;` or `&#65;`, shows as its character and no longer as it is written. A reference in an attribute of typed HTML, such as `title="a &amp; b"`, is read once and no longer escaped a second time. A code fence with no highlighter has only its language in the class of its `code` element, so ` ```js title="x" ` is `class="language-js"`.
+
+- Updated dependencies [[`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba), [`668a9df`](https://github.com/pngwn/MDsveX/commit/668a9dff3393a93b4bcf1cb850535d5f65db0311), [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195), [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba)]:
+  - @mdsvex/parse@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes

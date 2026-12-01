@@ -1,5 +1,16 @@
 # @mdsvex/plugin-toc
 
+## 0.2.0
+
+### Minor Changes
+
+- [#1333](https://github.com/pngwn/MDsveX/pull/1333) [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6) Thanks [@pngwn](https://github.com/pngwn)! - The entries of the table of contents have no `position` unless the plugin is made with `toc({ positions: true })`. Without positions the data is less than half the size and the compile is faster.
+
+### Patch Changes
+
+- Updated dependencies [[`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195), [`a7879f0`](https://github.com/pngwn/MDsveX/commit/a7879f04d0f7ae31b6bbfddfd8d1e80a35b5947b), [`6c741b4`](https://github.com/pngwn/MDsveX/commit/6c741b44ca570a690b85d2294b1bbc061602ac01)]:
+  - mdsvex@1.2.0
+
 ## 0.1.2
 
 ### Patch Changes
