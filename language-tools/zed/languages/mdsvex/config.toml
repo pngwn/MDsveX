@@ -1,6 +1,8 @@
 name = "mdsvex"
 grammar = "mdsvex"
 path_suffixes = ["svx", "pfm"]
+# zed reads this only for unsaved buffers, prettier stays off until a user allows it
+prettier_parser_name = "mdsvex"
 block_comment = ["<!-- ", " -->"]
 completion_query_characters = ["-"]
 autoclose_before = ";:.,=}])>"

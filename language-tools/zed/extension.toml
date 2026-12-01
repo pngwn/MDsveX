@@ -6,10 +6,10 @@ authors = ["pngwn"]
 description = "mdsvex (.svx, .pfm) highlighting and language server"
 repository = "https://github.com/pngwn/MDsveX"
 
-# a pushed commit, zed builds the grammar from it until rev is bumped
+# a commit on main, zed builds the grammar from it until rev is bumped
 [grammars.mdsvex]
 repository = "https://github.com/pngwn/MDsveX"
-rev = "719da4beacbcbc04949eab519c79f1fe9d40c33f"
+rev = "186cf09122062ddb267f11c6c82286c306da4a55"
 path = "language-tools/tree-sitter"
 
 # the server reads only documents with the language id pfm
