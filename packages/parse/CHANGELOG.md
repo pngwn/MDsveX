@@ -1,5 +1,25 @@
 # parse
 
+## 1.2.0
+
+### Minor Changes
+
+- [#1333](https://github.com/pngwn/MDsveX/pull/1333) [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6) Thanks [@pngwn](https://github.com/pngwn)! - `ctx.set` and `ctx.add` keep the value a plugin writes as it is, checked as JSON but no longer copied or frozen, which makes writing plugin data several times faster. Change no object after writing it, or the data changes with it. The lists in `ctx.data` are still frozen.
+
+- [#1330](https://github.com/pngwn/MDsveX/pull/1330) [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195) Thanks [@pngwn](https://github.com/pngwn)! - A document can now be rendered at runtime in one call, with no `compile` and no Svelte compiler. `mdsvex/Markdown.svelte` is a component that takes a `source` string, or a string that grows with `streaming`, or an async iterable of chunks. `mdsvex/runtime` has `render_html` and `render_html_async` for HTML with no Svelte, `HtmlStream` for HTML that arrives in pieces, and `MarkdownStream`, which the component is built on. All of them take `heading_ids`, `smart_punctuation` and `plugins` as `compile` does. The `Node` component of `@mdsvex/render` takes a `text` prop for the text of a text node, and `HeadingIds` in `@mdsvex/parse` has `extend` for a source that grows.
+
+- [#1327](https://github.com/pngwn/MDsveX/pull/1327) [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba) Thanks [@pngwn](https://github.com/pngwn)! - The label of a block directive is in the tree as it arrives. Fed a piece at a time, `:::step[Make the batter]` opens the directive and its label at the first character of the label, with the name set, and `show_open_text` gives the label text an end as it does for a paragraph. The args follow when the line ends.
+
+  A line that turns out to be no directive, such as one whose bracket never closes, takes the directive back out of the tree and is read again as a paragraph.
+
+  This happens only for a `TreeBuilder` with no plugins. An emitter of your own opts in with `guesses: true`, and then has to drop a block directive it is asked to revoke, with all it holds. A whole parse gives the tree it gave before.
+
+### Patch Changes
+
+- [#1327](https://github.com/pngwn/MDsveX/pull/1327) [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba) Thanks [@pngwn](https://github.com/pngwn)! - A block directive label that a backslash carries over a line end works inside a block quote. `> ::note[a\` followed by `> b]` is a directive whose label is `a`, a hard break and `b`, and the parse of it ends. When the second line leaves the quote the first line is a paragraph.
+
+- [#1328](https://github.com/pngwn/MDsveX/pull/1328) [`668a9df`](https://github.com/pngwn/MDsveX/commit/668a9dff3393a93b4bcf1cb850535d5f65db0311) Thanks [@pngwn](https://github.com/pngwn)! - A link or image whose text holds a mark that never closes is still a link, and the mark is literal text. `[~/dir](https://example.com)` links `~/dir`, and `![a ~/toolbox window](./x.png)` has that alt text. The text of a link, image or inline directive ends at its `]` before a mark inside it can close, so in `[a *b](c) d*` the link ends before the second `*`.
+
 ## 1.1.0
 
 ### Minor Changes
@@ -842,6 +862,7 @@
 
   ```md
   [foo]: /url
+
   "title" ok
 
   [x][foo]
@@ -853,6 +874,7 @@
 
   ```md
   [r]: /u '"t"
+
   1. a [b](/c "d"'
   ```
 
@@ -1467,10 +1489,11 @@
 
   ```md
   {#if show}
-  | a |
-  |---|
-  | b |
-  {/if}
+
+  | a     |
+  | ----- |
+  | b     |
+  | {/if} |
   ```
 
 - [#898](https://github.com/pngwn/MDsveX/pull/898) [`3f5bbbb`](https://github.com/pngwn/MDsveX/commit/3f5bbbb069ca12e16b3bb96afb60c41362161109) Thanks [@pngwn](https://github.com/pngwn)! - A table row with more cells than the header drops the extra cells instead of leaving their content as text directly inside the table.
@@ -2399,6 +2422,7 @@
 
   ```md
   [foo]: /url
+
   "title" ok
 
   [x][foo]
@@ -2410,6 +2434,7 @@
 
   ```md
   [r]: /u '"t"
+
   1. a [b](/c "d"'
   ```
 
@@ -2918,10 +2943,11 @@
 
   ```md
   {#if show}
-  | a |
-  |---|
-  | b |
-  {/if}
+
+  | a     |
+  | ----- |
+  | b     |
+  | {/if} |
   ```
 
 - [#954](https://github.com/pngwn/MDsveX/pull/954) [`222debe`](https://github.com/pngwn/MDsveX/commit/222debe143c7ae2b63c23e3202fccfbdf1128f56) Thanks [@pngwn](https://github.com/pngwn)! - A closing tag in a table header cell no longer closes an HTML element opened before the table. It only matches an element opened in the same cell, and is literal text otherwise. Before, the parser closed the header cell twice and never closed the root. A closing tag in a body row still closes the table and then the element.

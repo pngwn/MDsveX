@@ -1,5 +1,14 @@
 # @mdsvex/source-map
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [[`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba), [`668a9df`](https://github.com/pngwn/MDsveX/commit/668a9dff3393a93b4bcf1cb850535d5f65db0311), [`f510ab9`](https://github.com/pngwn/MDsveX/commit/f510ab947e223fe57bc9e0c9b9264baf1a709abf), [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195), [`a7879f0`](https://github.com/pngwn/MDsveX/commit/a7879f04d0f7ae31b6bbfddfd8d1e80a35b5947b), [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba), [`6c741b4`](https://github.com/pngwn/MDsveX/commit/6c741b44ca570a690b85d2294b1bbc061602ac01)]:
+  - @mdsvex/render@1.2.0
+  - mdsvex@1.2.0
+  - @mdsvex/parse@1.2.0
+
 ## 0.1.2
 
 ### Patch Changes

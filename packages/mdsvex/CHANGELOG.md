@@ -1,5 +1,23 @@
 # mdsvex
 
+## 1.2.0
+
+### Minor Changes
+
+- [#1330](https://github.com/pngwn/MDsveX/pull/1330) [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195) Thanks [@pngwn](https://github.com/pngwn)! - A document can now be rendered at runtime in one call, with no `compile` and no Svelte compiler. `mdsvex/Markdown.svelte` is a component that takes a `source` string, or a string that grows with `streaming`, or an async iterable of chunks. `mdsvex/runtime` has `render_html` and `render_html_async` for HTML with no Svelte, `HtmlStream` for HTML that arrives in pieces, and `MarkdownStream`, which the component is built on. All of them take `heading_ids`, `smart_punctuation` and `plugins` as `compile` does. The `Node` component of `@mdsvex/render` takes a `text` prop for the text of a text node, and `HeadingIds` in `@mdsvex/parse` has `extend` for a source that grows.
+
+### Patch Changes
+
+- [#1333](https://github.com/pngwn/MDsveX/pull/1333) [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6) Thanks [@pngwn](https://github.com/pngwn)! - A compile with parse plugins is faster when no fence in the document has `src=` or `run` in its info string.
+
+- [#1319](https://github.com/pngwn/MDsveX/pull/1319) [`a7879f0`](https://github.com/pngwn/MDsveX/commit/a7879f04d0f7ae31b6bbfddfd8d1e80a35b5947b) Thanks [@pngwn](https://github.com/pngwn)! - A build no longer fails with `MISSING_EXPORT` when a document has a static directive and a plugin that defers work, such as `link_check` on a link to a `.svx` or `.md` file. The static directive now renders to HTML as it does in any other document.
+
+- [#1326](https://github.com/pngwn/MDsveX/pull/1326) [`6c741b4`](https://github.com/pngwn/MDsveX/commit/6c741b44ca570a690b85d2294b1bbc061602ac01) Thanks [@pngwn](https://github.com/pngwn)! - mdsvex compiles a document before any other Vite plugin transforms it, whatever their order in `plugins`. A plugin such as `@sveltejs/enhanced-img` that transforms Svelte files with `order: 'pre'` used to get the markdown, so a code block showing `<enhanced:img>` became a `<picture>`, and one with braces, such as CSS, failed the build. Images in markdown are still enhanced.
+
+- Updated dependencies [[`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba), [`668a9df`](https://github.com/pngwn/MDsveX/commit/668a9dff3393a93b4bcf1cb850535d5f65db0311), [`f510ab9`](https://github.com/pngwn/MDsveX/commit/f510ab947e223fe57bc9e0c9b9264baf1a709abf), [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195), [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba)]:
+  - @mdsvex/render@1.2.0
+  - @mdsvex/parse@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes

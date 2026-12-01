@@ -1,5 +1,12 @@
 # @mdsvex/prettier-plugin
 
+## 0.1.3
+
+### Patch Changes
+
+- Updated dependencies [[`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba), [`668a9df`](https://github.com/pngwn/MDsveX/commit/668a9dff3393a93b4bcf1cb850535d5f65db0311), [`be87d80`](https://github.com/pngwn/MDsveX/commit/be87d8018618b9c82546501a54ca977146e3f0f6), [`c2c1439`](https://github.com/pngwn/MDsveX/commit/c2c1439db6474f0f677827d39daa0e32d498e195), [`d37c8c5`](https://github.com/pngwn/MDsveX/commit/d37c8c50fb8f5489d77b609ce70b1d76bbe2f8ba)]:
+  - @mdsvex/parse@1.2.0
+
 ## 0.1.2
 
 ### Patch Changes
