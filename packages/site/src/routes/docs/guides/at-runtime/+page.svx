@@ -14,7 +14,7 @@ For that text, `mdsvex/Markdown.svelte` and `mdsvex/runtime` parse a string and 
 
 <RuntimeDemo />
 
-A runtime render draws a document, it does not run one. See [what it leaves out](/docs/guides/at-runtime#what-a-runtime-render-leaves-out) before you choose it.
+A runtime render draws a document, it does not run one. See [what it leaves out](/docs/guides/at-runtime#what-a-runtime-render-leaves-out) before you choose it. Every export, prop and method is listed in the [runtime API](/docs/reference/runtime).
 
 ## In a Svelte app
 
