@@ -4377,6 +4377,22 @@ function note_shell(ref: ComponentImport, shell: Shell): void {
 	}
 }
 
+/** a document with no directive node uses nothing of the directive scope */
+function replaces_any(
+	scope: ComponentScope | null,
+	directives: ComponentScope | null,
+	buf: NodeBuffer
+): boolean {
+	if (scope !== null && scope.size !== 0) return true;
+	if (directives === null || directives.size === 0) return false;
+	const size = buf.size;
+	for (let i = 0; i < size; i++) {
+		const k = buf.kind_at(i) as number;
+		if (k >= K.DIRECTIVE_INLINE && k <= K.DIRECTIVE_CONTAINER) return true;
+	}
+	return false;
+}
+
 /** walk what the render walks below c and note each replacement it will use */
 function comp_scan(c: Cursor): void {
 	if (!c.goto_first_child()) return;
@@ -5957,10 +5973,7 @@ export class CursorHTMLRenderer {
 			const imports = this.imports;
 			const extra = imports !== undefined && imports.length !== 0;
 			try {
-				if (
-					(scope !== null && scope.size !== 0) ||
-					(directives !== null && directives.size !== 0)
-				)
+				if (replaces_any(scope, directives, buf))
 					comp_last = comp_begin(
 						c,
 						scope,
@@ -6098,10 +6111,7 @@ export class CursorHTMLRenderer {
 		const extra = imports !== undefined && imports.length !== 0;
 		let p = 0;
 		try {
-			if (
-				(scope !== null && scope.size !== 0) ||
-				(directives !== null && directives.size !== 0)
-			)
+			if (replaces_any(scope, directives, buf))
 				comp_last = comp_begin(
 					c,
 					scope,
@@ -6168,10 +6178,7 @@ export class CursorHTMLRenderer {
 		const mode = sink === null ? CM.FOLD : trace ? CM.TRACE : CM.MAPPED;
 		let html: string;
 		try {
-			if (
-				(scope !== null && scope.size !== 0) ||
-				(directives !== null && directives.size !== 0)
-			)
+			if (replaces_any(scope, directives, buf))
 				comp_last = comp_begin(
 					c,
 					scope,
