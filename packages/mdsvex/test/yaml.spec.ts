@@ -201,6 +201,17 @@ describe('yaml collections', () => {
 		).toEqual({ tags: ['a', 'b'], links: [{ url: 'http://x.io' }] });
 	});
 
+	test('flow collections in block collections', () => {
+		expect(
+			parse_yaml(
+				'authors:\n  - { name: Ada }\n  - [{ name: Grace }]\neditor:\n  { name: Lin }\n'
+			)
+		).toEqual({
+			authors: [{ name: 'Ada' }, [{ name: 'Grace' }]],
+			editor: { name: 'Lin' },
+		});
+	});
+
 	test('a top level flow map', () => {
 		expect(parse_yaml('{ title: Hi, n: 1 }\n')).toEqual({ title: 'Hi', n: 1 });
 	});

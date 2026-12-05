@@ -293,6 +293,7 @@ class YamlParser {
 		const end = this.ends[li];
 		let i = p;
 		const q = src.charCodeAt(i);
+		if (q === LBRACKET || q === LBRACE) return -1;
 		if (q === DQUOTE || q === SQUOTE) {
 			i = this.quoted_end(i, end);
 			if (i === -1) return -1;
