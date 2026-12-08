@@ -6172,7 +6172,9 @@ export class PFMParser {
 		)
 			return false;
 		const next = char_code_at.call(source, pos + 1 - base);
-		return next === COLON || next === SLASH;
+		if (next === COLON) return true;
+if (next === SLASH) return this.closes_block(pos);
+return false;
 	}
 
 	/**
