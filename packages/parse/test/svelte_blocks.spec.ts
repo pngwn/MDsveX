@@ -224,3 +224,16 @@ describe('a comment in a svelte block', () => {
 		expect(kinds_in_branch(input)).toEqual(kinds);
 	});
 });
+describe('inline svelte block closing', () => {
+	test('closes an if block on the same line', () => {
+		const input = '{#if a}hello{/if}';
+		const { nodes } = parse_markdown_svelte(input);
+
+		const root = nodes.get_node();
+		const block = nodes.get_node(root.children[0]);
+
+		expect(block.kind).toBe('svelte_block');
+		expect(block.metadata.tag).toBe('if');
+		expect(block.children).toHaveLength(1);
+	});
+});
