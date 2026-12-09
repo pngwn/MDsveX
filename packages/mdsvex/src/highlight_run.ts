@@ -211,6 +211,14 @@ export interface RunWarning {
 	start: number;
 }
 
+/** a fence a run rendered, with the code, language and meta it rendered */
+interface RenderedFence {
+	code: string;
+	lang: string;
+	meta: string;
+	block: HighlightedBlock | null;
+}
+
 /**
  * the highlighter of one compile, it renders each fence once however often
  * the walk asks, and collects warnings at the offsets of their code
@@ -219,7 +227,8 @@ export class HighlightRun
 	implements CodeHighlighter, PreMeta, HighlightContext
 {
 	warnings: RunWarning[] = [];
-	private blocks = new Map<number, HighlightedBlock | null>();
+	/** the fences rendered at each offset, those a plugin makes have no source and all start at 0 */
+	private blocks = new Map<number, RenderedFence[]>();
 	private unknown: Set<string> | null = null;
 	private at = 0;
 	/** a math fence is display math, the render asks before it picks a replacement */
@@ -249,8 +258,13 @@ export class HighlightRun
 		meta: string,
 		start: number
 	): HighlightedBlock | null {
-		let b = this.blocks.get(start);
-		if (b !== undefined) return b;
+		let rendered = this.blocks.get(start);
+		if (rendered === undefined) this.blocks.set(start, (rendered = []));
+		for (let i = 0; i < rendered.length; i++) {
+			const r = rendered[i];
+			if (r.code === code && r.lang === lang && r.meta === meta) return r.block;
+		}
+		let b: HighlightedBlock | null;
 		this.at = start;
 		if (lang === 'math' && this.render_math !== null)
 			b = this.math_block(this.render_math, code, meta);
@@ -260,7 +274,7 @@ export class HighlightRun
 			} catch (e) {
 				throw this.located(e, `\`${lang || 'plain'}\` fence`);
 			}
-		this.blocks.set(start, b);
+		rendered.push({ code, lang, meta, block: b });
 		return b;
 	}
 

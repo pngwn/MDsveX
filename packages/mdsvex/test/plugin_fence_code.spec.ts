@@ -128,6 +128,29 @@ describe('the code of a fence a plugin makes', () => {
 		expect(code).toBe(compile(CASES[0][3], { highlight }).code);
 	});
 
+	test('keeps its own code through the highlighter', async () => {
+		const highlight = create_highlight({
+			languages: await load_default_languages(),
+		});
+		// a fence a plugin makes has no source, so it starts at 0, as a fence typed at the top does
+		for (const [source, typed] of [
+			[
+				'> let a = 1;\n\n> let b = 2;\n',
+				'> ```ts\n> let a = 1;\n> ```\n\n> ```ts\n> let b = 2;\n> ```\n',
+			],
+			[
+				'```ts\nlet a = 1;\n```\n\n> let b = 2;\n',
+				'```ts\nlet a = 1;\n```\n\n> ```ts\n> let b = 2;\n> ```\n',
+			],
+		]) {
+			const { code } = compile(source, {
+				plugins: [quotes(wrapped)],
+				highlight,
+			});
+			expect(code).toBe(compile(typed, { highlight }).code);
+		}
+	});
+
 	test('from a sync and an async document hook', async () => {
 		const typed = compile('# One\n\n```ts\nlet a = 1;\n```\n').code;
 		const sync = compile('# One\n', {
