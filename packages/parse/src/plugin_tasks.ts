@@ -99,7 +99,14 @@ export type Op =
 			made: number;
 	  }
 	| { kind: OpKind.Remove; ref: number }
-	| { kind: OpKind.Data; key: string; value: Json; list: boolean }
+	| {
+			kind: OpKind.Data;
+			key: string;
+			value: Json;
+			list: boolean;
+			/** true for ctx.metadata */
+			meta: boolean;
+	  }
 	| {
 			kind: OpKind.Warn;
 			code: string;

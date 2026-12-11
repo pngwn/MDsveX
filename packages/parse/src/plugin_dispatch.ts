@@ -15,6 +15,7 @@ import {
 import {
 	Bag,
 	NO_OWNER,
+	PluginMetadataError,
 	PluginCache,
 	is_absolute,
 	json_checked,
@@ -720,6 +721,24 @@ class Scope {
 	}
 }
 
+/** the call a write is, for its errors */
+function call_name(list: boolean, meta: boolean): string {
+	return meta ? 'ctx.metadata' : list ? 'ctx.add' : 'ctx.set';
+}
+
+function NO_KEY(list: boolean, meta: boolean): string {
+	return `${call_name(list, meta)} takes a key, a string that is not empty, and a value`;
+}
+
+function UNNAMED(meta: boolean): string {
+	return meta
+		? 'ctx.metadata is kept by plugin name, give the plugin a name to use it'
+		: 'ctx.data is kept by plugin name, give the plugin a name to use it';
+}
+
+/** where a ctx.metadata value goes, for a PluginDataError */
+const INTO_METADATA = 'the metadata';
+
 /**
  * context fields, symbol keyed so the keys a plugin puts on its context are
  * the only ones it finds there
@@ -768,6 +787,10 @@ class Context implements PluginContext {
 
 	add(key: string, value: unknown): void {
 		this[HOST]._write(this[PLUGIN], key, value, true);
+	}
+
+	metadata(key: string, value: unknown): void {
+		this[HOST]._write(this[PLUGIN], key, value, false, true);
 	}
 
 	defer(
@@ -849,6 +872,10 @@ class TaskContext {
 
 	add(key: string, value: unknown): void {
 		this[HOST]._task_write(this[TASK], key, value, true);
+	}
+
+	metadata(key: string, value: unknown): void {
+		this[HOST]._task_write(this[TASK], key, value, false, true);
 	}
 
 	warn(code: string, message: string, node?: unknown): void {
@@ -1157,6 +1184,8 @@ export class PluginDispatcher
 	private warned: PluginWarning[] | null = null;
 	/** the data of each plugin name, made at its first read or write */
 	private bags: Map<string, Bag> | null = null;
+	/** what each plugin name adds to the metadata of the page, made at its first ctx.metadata */
+	private metas: Map<string, Bag> | null = null;
 	/** the ctx.scratch of each plugin name, made at its first read */
 	private scratches: Map<string, Record<string, any>> | null = null;
 	/** what follows changes to the data, kept from one document to the next */
@@ -1327,6 +1356,43 @@ export class PluginDispatcher
 			out[name] = bag.out();
 		}
 		return out;
+	}
+
+	/**
+	 * what plugins added to the metadata of the page with ctx.metadata, in the
+	 * order of their first writes, undefined when none added any, a key two
+	 * plugins wrote throws a PluginMetadataError
+	 */
+	metadata(): Record<string, Json> | undefined {
+		const metas = this.metas;
+		if (metas === null) return undefined;
+		let out: Record<string, Json> | undefined;
+		let by: Map<string, string> | undefined;
+		for (const [name, bag] of metas) {
+			// a write that was taken back leaves nothing
+			if (bag.empty) continue;
+			if (out === undefined) {
+				out = {};
+				by = new Map();
+			}
+			for (const [key, value] of Object.entries(bag.out())) {
+				const other = by!.get(key);
+				if (other !== undefined)
+					throw new PluginMetadataError(key, [other, name]);
+				by!.set(key, name);
+				out[key] = value;
+			}
+		}
+		return out;
+	}
+
+	/** the plugin that wrote a key of the metadata, undefined for none */
+	metadata_plugin(key: string): string | undefined {
+		const metas = this.metas;
+		if (metas === null) return undefined;
+		for (const [name, bag] of metas)
+			if (bag.get(key) !== undefined) return name;
+		return undefined;
 	}
 
 	/**
@@ -1676,7 +1742,12 @@ export class PluginDispatcher
 			for (let i = 0; i < ops.length; i++) {
 				const op = ops[i];
 				if (op.kind === OpKind.Data) {
-					this.write_copy(this.bag(task.plugin), op.key, op.value, op.list);
+					this.write_copy(
+						op.meta ? this.meta(task.plugin) : this.bag(task.plugin),
+						op.key,
+						op.value,
+						op.list
+					);
 					continue;
 				}
 				const ref = op.ref;
@@ -1836,24 +1907,27 @@ export class PluginDispatcher
 	}
 
 	/** @internal ctx.set and ctx.add of a task, checked now and written when it applies */
-	_task_write(task: Task, key: string, value: unknown, list: boolean): void {
+	_task_write(
+		task: Task,
+		key: string,
+		value: unknown,
+		list: boolean,
+		meta = false
+	): void {
 		const plugin = task.plugin;
-		if (plugin === undefined) {
-			throw new Error(
-				'ctx.data is kept by plugin name, give the plugin a name to use it'
-			);
-		}
-		if (typeof key !== 'string' || key === '') {
-			throw new TypeError(
-				`ctx.${list ? 'add' : 'set'} takes a key, a string that is not empty, and a value`
-			);
-		}
+		if (plugin === undefined) throw new Error(UNNAMED(meta));
+		if (typeof key !== 'string' || key === '')
+			throw new TypeError(NO_KEY(list, meta));
 		if (task.dropped) return;
-		const copy = json_checked(value, plugin, key, () =>
-			this.position(task.node)
+		const copy = json_checked(
+			value,
+			plugin,
+			key,
+			() => this.position(task.node),
+			meta ? INTO_METADATA : undefined
 		);
 		// the kind of the key is checked when it applies, as another owner may write it first
-		task.record({ kind: OpKind.Data, key, value: copy, list });
+		task.record({ kind: OpKind.Data, key, value: copy, list, meta });
 	}
 
 	/** @internal ctx.warn of a task, reported when it applies */
@@ -1895,6 +1969,19 @@ export class PluginDispatcher
 		return bag;
 	}
 
+	/** what a plugin name adds to the metadata, made at its first write */
+	private meta(plugin: string | undefined): Bag {
+		if (plugin === undefined) throw new Error(UNNAMED(true));
+		let metas = this.metas;
+		if (metas === null) metas = this.metas = new Map();
+		let bag = metas.get(plugin);
+		if (bag === undefined) {
+			bag = new Bag(plugin, true);
+			metas.set(plugin, bag);
+		}
+		return bag;
+	}
+
 	/** @internal a read-only view of the data of a plugin name */
 	_data(plugin: string | undefined): Readonly<Record<string, Json>> {
 		return this.bag(plugin).read();
@@ -1918,27 +2005,30 @@ export class PluginDispatcher
 	}
 
 	/**
-	 * @internal a ctx.set or a ctx.add, owned by the node whose handler or
-	 * close callback is running, by no node in a sequential pass
+	 * @internal a ctx.set, a ctx.add or with meta a ctx.metadata, owned by the
+	 * node whose handler or close callback is running, by no node in a
+	 * sequential pass
 	 */
 	_write(
 		plugin: string | undefined,
 		key: string,
 		value: unknown,
-		list: boolean
+		list: boolean,
+		meta = false
 	): void {
-		const bag = this.bag(plugin);
-		if (typeof key !== 'string' || key === '') {
-			throw new TypeError(
-				`ctx.${list ? 'add' : 'set'} takes a key, a string that is not empty, and a value`
-			);
-		}
+		const bag = meta ? this.meta(plugin) : this.bag(plugin);
+		if (typeof key !== 'string' || key === '')
+			throw new TypeError(NO_KEY(list, meta));
 		const running = this.running;
 		if (running === NONE && !this.sequential_pass) {
-			throw new TypeError(NO_HANDLER('ctx.' + (list ? 'add' : 'set')));
+			throw new TypeError(NO_HANDLER(call_name(list, meta)));
 		}
-		const copy = json_checked(value, bag.name, key, () =>
-			this.position(running)
+		const copy = json_checked(
+			value,
+			bag.name,
+			key,
+			() => this.position(running),
+			meta ? INTO_METADATA : undefined
 		);
 		this.write_copy(bag, key, copy, list);
 	}
@@ -1952,7 +2042,7 @@ export class PluginDispatcher
 		if (owner !== NO_OWNER && this.undo.recording) {
 			this.undo.record_data(this, bag, key, owner);
 		}
-		if (this.data_listeners !== null) this.data_changed(bag, key);
+		if (this.data_listeners !== null && !bag.meta) this.data_changed(bag, key);
 	}
 
 	/** @internal a view changes the tree only while a handler runs */
@@ -1994,7 +2084,7 @@ export class PluginDispatcher
 	revoke_data(bag: object, key: string, owner: number): void {
 		if (bag instanceof HeadingIds) return bag.release(key);
 		const own = bag as Bag;
-		if (own.revoke(key, owner) && this.data_listeners !== null) {
+		if (own.revoke(key, owner) && this.data_listeners !== null && !own.meta) {
 			this.data_changed(own, key);
 		}
 	}
@@ -3467,6 +3557,7 @@ export class PluginDispatcher
 		this.doc = null;
 		this.warned = null;
 		this.bags = null;
+		this.metas = null;
 		this.scratches = null;
 		// a task of the last document goes on unheard
 		const tasks = this.tasks;
