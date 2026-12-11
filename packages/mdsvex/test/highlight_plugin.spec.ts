@@ -107,12 +107,6 @@ describe('vite plugin highlighting', () => {
 });
 
 describe('create_plugin_highlight', () => {
-	test('builds a config compile takes, with block and inline', async () => {
-		const config = await create_plugin_highlight();
-		expect(typeof config.block).toBe('function');
-		expect(typeof config.inline).toBe('function');
-	});
-
 	test('with no options highlights every bundled language as the plugin does', async () => {
 		const doc =
 			'```ts\nlet a\n```\n\n```svelte\n<b />\n```\n\n`#!ts let b`\n';
@@ -136,13 +130,13 @@ describe('create_plugin_highlight', () => {
 		expect(code).toContain('<span class="ln">1</span>');
 	});
 
-	test('twoslash renders fences marked twoslash', async () => {
+	test('with twoslash renders fences as the plugin does', async () => {
+		const doc =
+			'```ts twoslash\nconst a = 1\n```\n\n```ts\nconst b = 2\n```\n';
 		const config = await create_plugin_highlight({ twoslash: true });
-		const { code } = compile(
-			'```ts twoslash\nconst a = 1\n```\n\n```ts\nconst b = 2\n```\n',
-			{ highlight: config }
+		const { transform } = plugin({ highlight: { twoslash: true } });
+		expect(compile(doc, { highlight: config }).code).toBe(
+			(await transform(doc)).code
 		);
-		expect(code).toContain('twoslash');
-		expect(code).not.toMatch(/[{}]/);
 	}, 30_000);
 });

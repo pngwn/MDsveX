@@ -664,7 +664,7 @@ const { code } = compile(source, { highlight, filename: 'post.svx' });
 ::::
 
 ::::plate[`create_plugin_highlight`](mark="plugin", tone=expr)
-`create_plugin_highlight` takes the plugin's own [options](/docs/reference/highlighting#highlight-options), `twoslash` too, and builds the configuration the plugin builds from them, so `compile` highlights a fence as the plugin does:
+`create_plugin_highlight` takes the plugin's own [options](/docs/reference/highlighting#highlight-options), `twoslash` too, and returns the config the plugin uses from them, so `compile` highlights a fence as the plugin does:
 
 ```js
 import { compile } from 'mdsvex/compile';
