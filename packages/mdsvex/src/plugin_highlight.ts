@@ -1,6 +1,5 @@
-import type { HtmlHighlighter } from './highlight.js';
+import type { HtmlHighlighter, PluginHighlightOptions } from './highlight.js';
 import type { HighlightConfig } from './highlight_run.js';
-import type { PluginHighlightOptions } from './main.js';
 
 /** a twoslash highlighter built on its first fence, each builds a typescript environment */
 function lazy_highlighter(make: () => HtmlHighlighter): HtmlHighlighter {
@@ -23,9 +22,13 @@ async function import_twoslash<T>(
 	}
 }
 
-/** twinkleplop with every language, the async setup compile can not do */
+/**
+ * the highlight config the vite plugin builds from its highlight options,
+ * every twinkleplop language with options.languages merged over them, and
+ * twoslash loaded when options.twoslash is set, for compile
+ */
 export async function plugin_highlight(
-	options: PluginHighlightOptions
+	options: PluginHighlightOptions = {}
 ): Promise<HighlightConfig> {
 	const { create_highlight, load_default_languages } =
 		await import('./highlight.js');

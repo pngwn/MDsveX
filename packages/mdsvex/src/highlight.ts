@@ -68,6 +68,9 @@ export type {
 	Highlighter,
 } from './highlight_run.js';
 export type { AnnotationPlugin, RenderOptions } from '@twinkleplop/core';
+export {
+	plugin_highlight as create_plugin_highlight,
+} from './plugin_highlight.js';
 
 /** a twinkleplop language package, mdsvex builds the language from its tokenize export */
 export interface LanguageModule {
@@ -104,6 +107,18 @@ export interface HighlightOptions {
 	parse_meta?: (raw: string, parsed: RenderOptions) => RenderOptions | void;
 	/** highlighters for fences marked twoslash, by language */
 	twoslash?: false | Record<string, HtmlHighlighter>;
+}
+
+export interface PluginHighlightOptions extends Omit<
+	HighlightOptions,
+	'twoslash'
+> {
+	/**
+	 * route ts, tsx, js and jsx fences marked twoslash through
+	 * @twinkleplop/twoslash, and svelte ones through
+	 * @twinkleplop/twoslash-svelte with { svelte: true }, install them yourself
+	 */
+	twoslash?: boolean | { svelte?: boolean };
 }
 
 /** the fence being tokenized, the eval annotation reads its source */

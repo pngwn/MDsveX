@@ -663,6 +663,26 @@ const { code } = compile(source, { highlight, filename: 'post.svx' });
 :::
 ::::
 
+::::plate[`create_plugin_highlight`](mark="plugin", tone=expr)
+`create_plugin_highlight` takes the plugin's own [options](/docs/reference/highlighting#highlight-options), `twoslash` too, and builds the configuration the plugin builds from them, so `compile` highlights a fence as the plugin does:
+
+```js
+import { compile } from 'mdsvex/compile';
+import { create_plugin_highlight } from 'mdsvex/highlight';
+
+const highlight = await create_plugin_highlight({
+	twoslash: { svelte: true },
+	line_numbers: true
+});
+
+const { code } = compile(source, { highlight, filename: 'post.svx' });
+```
+
+:::notes
+It loads every bundled language, merges `languages` over them, and loads `@twinkleplop/twoslash` and `@twinkleplop/twoslash-svelte` when `twoslash` asks for them. Each twoslash highlighter is built on its first fence. With no options it is the plugin's default.
+:::
+::::
+
 ::::plate[`language_loaders`](mark="await", tone=expr)
 In a browser, `language_loaders` loads them one at a time, so you only fetch what you use:
 
