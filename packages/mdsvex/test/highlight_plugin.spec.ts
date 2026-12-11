@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { mdsvex } from '../src/main';
+import { compile, create_plugin_highlight, mdsvex } from '../src/main';
 import type { MdsvexOptions } from '../src/main';
 
 const ID = '/src/routes/page.svx';
@@ -102,5 +102,40 @@ describe('vite plugin highlighting', () => {
 		);
 		expect(out.code).toContain('twoslash');
 		expect(out.code).not.toMatch(/[{}]/);
+	}, 30_000);
+});
+
+describe('create_plugin_highlight', () => {
+	test('with no options highlights every bundled language as the plugin does', async () => {
+		const doc =
+			'```ts\nlet a\n```\n\n```svelte\n<b />\n```\n\n`#!ts let b`\n';
+		const config = await create_plugin_highlight();
+		const { transform } = plugin();
+		expect(compile(doc, { highlight: config }).code).toBe(
+			(await transform(doc)).code
+		);
+	});
+
+	test('options pass through, languages merge over the defaults', async () => {
+		const config = await create_plugin_highlight({
+			languages: { box: 'bash' },
+			line_numbers: true,
+		});
+		const { code } = compile('```box\nls\n```\n\n```ts\nx\n```\n', {
+			highlight: config,
+		});
+		expect(code).toContain('language-box" data-language="box"');
+		expect(code).toContain('language-ts" data-language="ts"');
+		expect(code).toContain('<span class="ln">1</span>');
+	});
+
+	test('with twoslash renders fences as the plugin does', async () => {
+		const doc =
+			'```ts twoslash\nconst a = 1\n```\n\n```ts\nconst b = 2\n```\n';
+		const config = await create_plugin_highlight({ twoslash: true });
+		const { transform } = plugin({ highlight: { twoslash: true } });
+		expect(compile(doc, { highlight: config }).code).toBe(
+			(await transform(doc)).code
+		);
 	}, 30_000);
 });

@@ -106,6 +106,18 @@ export interface HighlightOptions {
 	twoslash?: false | Record<string, HtmlHighlighter>;
 }
 
+export interface PluginHighlightOptions extends Omit<
+	HighlightOptions,
+	'twoslash'
+> {
+	/**
+	 * route ts, tsx, js and jsx fences marked twoslash through
+	 * @twinkleplop/twoslash, and svelte ones through
+	 * @twinkleplop/twoslash-svelte with { svelte: true }, install them yourself
+	 */
+	twoslash?: boolean | { svelte?: boolean };
+}
+
 /** the fence being tokenized, the eval annotation reads its source */
 interface EvalRun {
 	source: string;

@@ -44,7 +44,7 @@ import type { MdsvexManifest } from './manifest.js';
 import { scope_of } from './root_scope.js';
 import type { Highlighter, MathRenderer } from './highlight_run.js';
 import type { MathOptions } from './math.js';
-import type { HighlightOptions } from './highlight.js';
+import type { PluginHighlightOptions } from './highlight.js';
 import {
 	COMPONENTS_ID,
 	DIRECTIVES_ID,
@@ -116,6 +116,10 @@ export type {
 	MdsvexManifest,
 } from './manifest.js';
 export type { MathOptions } from './math.js';
+export type { PluginHighlightOptions } from './highlight.js';
+export {
+	plugin_highlight as create_plugin_highlight,
+} from './plugin_highlight.js';
 
 export interface MdsvexOptions
 	extends SyntaxOptions, HeadingOptions, SmartOptions {
@@ -282,18 +286,6 @@ export interface PluginLinkOptions {
 const ABSOLUTE = /^(?:[\\/]|[a-zA-Z]:[\\/])/;
 const ROOTED = /^(?:\/|[a-zA-Z][a-zA-Z0-9+.-]*:)/;
 const DRIVE = /^[a-zA-Z]:\//;
-
-export interface PluginHighlightOptions extends Omit<
-	HighlightOptions,
-	'twoslash'
-> {
-	/**
-	 * route ts, tsx, js and jsx fences marked twoslash through
-	 * @twinkleplop/twoslash, and svelte ones through
-	 * @twinkleplop/twoslash-svelte with { svelte: true }, install them yourself
-	 */
-	twoslash?: boolean | { svelte?: boolean };
-}
 
 /** what a transform gives, later when it had to load the math renderer first */
 type Compiled = { code: string } | Promise<{ code: string }>;
