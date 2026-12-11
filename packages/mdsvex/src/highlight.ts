@@ -67,6 +67,13 @@ export type {
 	CodeInfo,
 	Highlighter,
 } from './highlight_run.js';
+export type {
+	HighlightContext,
+	HighlightedBlock,
+	HighlightedCode,
+	HighlightWarning,
+	HighlightWarningCode,
+} from './highlight_run.js';
 export type { AnnotationPlugin, RenderOptions } from '@twinkleplop/core';
 
 /** a twinkleplop language package, mdsvex builds the language from its tokenize export */

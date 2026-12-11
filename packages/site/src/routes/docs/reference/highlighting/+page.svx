@@ -681,3 +681,52 @@ const highlight = create_highlight({
 `compile` also takes a [highlighter function](/docs/reference/highlighting#custom-highlighters), or `false`.
 :::
 ::::
+
+## Writing a highlight config
+
+::::plate[A config of your own](mark="block", tone=expr)
+A [highlighter function](/docs/reference/highlighting#custom-highlighters) returns HTML. When you need more, write a `HighlightConfig` instead, as `create_highlight` does. It returns the parts of each fence, warns through the compile and sees a fence still being written:
+
+```ts
+import { compile } from 'mdsvex/compile';
+import type { HighlightConfig } from 'mdsvex/highlight';
+
+const highlight: HighlightConfig = {
+	block(code, lang, meta, ctx) {
+		if (!known(lang)) {
+			ctx.unknown_language(lang);
+			return null;
+		}
+		return {
+			before: '',
+			attributes: ` class="language-${lang}"`,
+			body: render(code, lang, { open: ctx.open }),
+			after: '',
+			props: '',
+			code,
+			code_template: null,
+			live: null,
+			dropped: null
+		};
+	},
+	inline: () => null
+};
+
+const { code, warnings } = compile(source, { highlight, filename: 'post.svx' });
+```
+
+:::notes
+- `block` gets each fence, `inline` each [code span with ` #! `](/docs/reference/highlighting#inline-code). `null` renders that code plain.
+- A fence returns a `HighlightedBlock`. `attributes` and `body` are the open tag and the inside of its `<pre>`, `before` and `after` go around it, and `code` is the text a [`pre` replacement](/docs/reference/highlighting#code-block-components) gets. A config with no live code returns `null` for `code_template`, `live` and `dropped`.
+- A code span returns a `HighlightedCode`, the attributes and inside of its `<code>`.
+- `ctx.unknown_language(lang)` warns once per file and language. `ctx.warn(code, message)` adds any other warning, at the code being rendered.
+- `ctx.open` is `true` for a fence still being written, as the `Node` component of `@mdsvex/render` draws it while it streams. `compile` never sets it.
+- `ctx.filename` is the `filename` option.
+:::
+
+:::edges
+- Both functions must be synchronous.
+- What they return is used as it is. Escape `{` and `}` in it as `&#123;` and `&#125;`, or Svelte reads them as expressions.
+- Throw to fail the compile. The error gains where the code is.
+:::
+::::

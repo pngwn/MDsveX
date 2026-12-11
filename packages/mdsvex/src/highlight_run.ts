@@ -16,7 +16,7 @@ import {
 } from './code_meta.js';
 import { has_eval_flag, LiveCodeError } from './live_code.js';
 
-export type { HighlightedBlock, HighlightedCode };
+export type { HighlightedBlock, HighlightedCode, HighlightWarningCode };
 
 /** what a custom highlighter knows about the code it renders */
 export interface CodeInfo {
@@ -44,35 +44,80 @@ export type Highlighter = (
 	info: CodeInfo
 ) => string | null | undefined;
 
+/**
+ * the code of a highlight warning, what a highlight config passes to
+ * ctx.warn and what the compile reports it as
+ */
 export type HighlightWarning =
 	| HighlightWarningCode
 	| 'unknown_language'
 	| 'annotation'
 	| 'eval_unsupported';
 
-/** @internal what a highlight config tells the compile it runs in */
+/**
+ * what the compile tells a highlight config about the code it renders, the
+ * last argument of block and inline, one context serves a whole compile
+ */
 export interface HighlightContext {
+	/** the compile filename option, the module id in the vite plugin, undefined when there is none */
 	readonly filename: string | undefined;
-	/** warns once per compile and language */
+	/**
+	 * reports a language the config has no highlighter for, as an
+	 * unknown_language warning at the code being rendered, once per file
+	 * and language however often it is called, the config then usually
+	 * returns null so the code renders plain
+	 */
 	unknown_language(lang: string): void;
+	/**
+	 * adds a warning to the compile result, at the fence or code span being
+	 * rendered, throw from block or inline instead to fail the compile, the
+	 * error then gains where the code is
+	 */
 	warn(code: HighlightWarning, message: string): void;
-	/** true for a fence still being written, as a stream draws it */
+	/**
+	 * true for a fence still being written, as a stream draws it, its last
+	 * line may be cut short so a config should not hold back or close
+	 * anything it waits on, absent or false for a whole fence, the Node
+	 * component of @mdsvex/render sets it as it streams, compile never does
+	 */
 	readonly open?: boolean;
 }
 
 /**
- * a resolved synchronous highlight configuration, create_highlight from
- * mdsvex/highlight builds one
+ * a synchronous highlight configuration, the highlight option of compile
+ * and compile_async, create_highlight from mdsvex/highlight builds one, an
+ * integration can write its own to return structured results, warn through
+ * the compile and see fences still being written
+ *
+ * @example
+ * const highlight: HighlightConfig = {
+ *   block(code, lang, meta, ctx) {
+ *     if (!known(lang)) {
+ *       ctx.unknown_language(lang);
+ *       return null;
+ *     }
+ *     return render_block(code, lang, meta, { open: ctx.open });
+ *   },
+ *   inline: () => null,
+ * };
  */
 export interface HighlightConfig {
-	/** @internal null renders the fence plain */
+	/**
+	 * renders a fence, lang is the first word of its info string, "" when
+	 * it names none, meta the rest of the info string, raw, it is called once
+	 * per fence in a compile, and again on each update while a fence
+	 * streams, it must be synchronous, null renders the fence plain
+	 */
 	block(
 		code: string,
 		lang: string,
 		meta: string,
 		ctx: HighlightContext
 	): HighlightedBlock | null;
-	/** @internal null renders the code span plain */
+	/**
+	 * renders a code span with a #! hint, lang is the hint, plain code spans
+	 * never reach it, it must be synchronous, null renders the span plain
+	 */
 	inline(
 		code: string,
 		lang: string,
