@@ -143,3 +143,126 @@ describe('the close token of a svelte block', () => {
 		);
 	});
 });
+
+describe('a branch or close token after text on its line', () => {
+	test('closes a block opened at the start of the same line once', () => {
+		expect(every_path('{#if a}x{/if}\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      paragraph',
+				'        text "x"',
+				'  line_break'
+			)
+		);
+	});
+
+	test('starts the next branch of a block on the same line', () => {
+		expect(every_path('{#if a}x{:else}y{/if}\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      paragraph',
+				'        text "x"',
+				'    svelte_branch tag="else"',
+				'      paragraph',
+				'        text "y"',
+				'  line_break'
+			)
+		);
+	});
+
+	test('closes two blocks opened on the same line in order', () => {
+		expect(every_path('{#if a}{#each b as c}{c}{/each}{/if}\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      svelte_block tag="each"',
+				'        svelte_branch tag="each" "b as c"',
+				'          paragraph',
+				'            mustache "c"',
+				'  line_break'
+			)
+		);
+	});
+
+	test('closes a block from the middle of a later line, the rest of the line is a paragraph after it', () => {
+		expect(every_path('{#if a}\nx *y {/if} z\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      line_break',
+				'      paragraph',
+				'        text "x "',
+				'        text "*y "',
+				'  paragraph',
+				'    text "z"',
+				'  line_break'
+			)
+		);
+	});
+
+	test('belongs to a block opened after text on the line, which stays in the paragraph', () => {
+		expect(every_path('{#if a}x {#if b}y{:else}w{/if} z{/if}\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      paragraph',
+				'        text "x "',
+				'        mustache "#if b"',
+				'        text "y"',
+				'        mustache ":else"',
+				'        text "w"',
+				'        mustache "/if"',
+				'        text " z"',
+				'  line_break'
+			)
+		);
+	});
+
+	test('ends an element that never closed as the end of the line would', () => {
+		expect(every_path('{#if a}<span>x {/if}\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      paragraph',
+				'        text "<span>"',
+				'        text "x "',
+				'  line_break'
+			)
+		);
+	});
+
+	test('ends a heading', () => {
+		expect(every_path('{#if a}## h {/if}\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      heading depth=2 "h"',
+				'        text "h "',
+				'  line_break'
+			)
+		);
+	});
+
+	test('one of another name stays as written', () => {
+		expect(every_path('{#if a}x{/each}{/if}\n')).toBe(
+			lines(
+				'root',
+				'  svelte_block tag="if"',
+				'    svelte_branch tag="if" "a"',
+				'      paragraph',
+				'        text "x"',
+				'        mustache "/each"',
+				'  line_break'
+			)
+		);
+	});
+});
