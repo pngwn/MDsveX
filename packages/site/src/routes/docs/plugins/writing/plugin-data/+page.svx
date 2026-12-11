@@ -67,6 +67,46 @@ plugin_data.reading_time; // { words: 420, minutes: 3 }
 :::
 ::::
 
+::::plate[`ctx.metadata`](mark="metadata", tone=expr)
+`ctx.metadata(key, value)` adds a field to the `metadata` export of the page, next to the frontmatter. Code that imports many pages reads one export:
+
+```js config
+const outline = {
+	name: 'outline',
+	parse: {
+		document(root, ctx) {
+			const headings = [];
+			for (let node = root.first_child; node !== null; node = node.next)
+				if (node.type === 'heading') headings.push({ depth: node.depth, text: ctx.text(node) });
+			ctx.metadata('headings', headings);
+		}
+	}
+};
+
+mdsvex({ plugins: [outline] });
+```
+
+```js
+import { metadata } from './post.svx';
+
+metadata; // { title: 'Hello', headings: [{ depth: 1, text: 'Intro' }] }
+```
+
+:::notes
+- **It works like `ctx.set`.** A write belongs to the node whose handler made it and goes when the parser takes that node back. Of two nodes that write one key, the later one in the document wins. A deferred task writes with `task.metadata`.
+- **The fields come after the frontmatter**, and a page without frontmatter gets a `metadata` export of its own. A [template](/docs/guides/templates#template-props) gets them as props, like the frontmatter.
+- **`?data` has them.** A [`?metadata`](/docs/reference/options#frontmatter) import reads the frontmatter alone and runs no plugin, so it does not.
+:::
+
+:::edges
+- **A key the frontmatter has is an error.** The compile throws a `FrontmatterError` that names the key, the plugin and the frontmatter line. Neither side wins quietly.
+- **A key two plugins write is an error.** The compile throws a `PluginMetadataError` with the `key` and both `plugins`.
+- **The values are JSON**, checked at the write as for `ctx.set`. Anything else throws a `PluginDataError`.
+- **`children` and `plugin_data` are props of a template**, so a page with a template can not take them as fields.
+- **A plugin needs a `name`**, as for `ctx.set`.
+:::
+::::
+
 ::::plate[`?data`](mark="?data", tone=link)
 To list documents with what their plugins left, import them with the `?data` query:
 
