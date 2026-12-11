@@ -668,7 +668,7 @@ const { code } = compile(source, { highlight, filename: 'post.svx' });
 
 ```js
 import { compile } from 'mdsvex/compile';
-import { create_plugin_highlight } from 'mdsvex/highlight';
+import { create_plugin_highlight } from 'mdsvex';
 
 const highlight = await create_plugin_highlight({
 	twoslash: { svelte: true },
@@ -679,7 +679,7 @@ const { code } = compile(source, { highlight, filename: 'post.svx' });
 ```
 
 :::notes
-It loads every bundled language, merges `languages` over them, and loads `@twinkleplop/twoslash` and `@twinkleplop/twoslash-svelte` when `twoslash` asks for them. Each twoslash highlighter is built on its first fence. With no options it is the plugin's default.
+It loads every bundled language, merges `languages` over them, and loads `@twinkleplop/twoslash` and `@twinkleplop/twoslash-svelte` when `twoslash` asks for them. Each twoslash highlighter is built on its first fence. With no options it is the plugin's default. It comes from `mdsvex`, beside the plugin, not from `mdsvex/highlight`, because twoslash runs TypeScript, so it is for Node, not the browser.
 :::
 ::::
 

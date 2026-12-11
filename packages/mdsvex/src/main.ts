@@ -117,6 +117,9 @@ export type {
 } from './manifest.js';
 export type { MathOptions } from './math.js';
 export type { PluginHighlightOptions } from './highlight.js';
+export {
+	plugin_highlight as create_plugin_highlight,
+} from './plugin_highlight.js';
 
 export interface MdsvexOptions
 	extends SyntaxOptions, HeadingOptions, SmartOptions {

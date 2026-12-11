@@ -68,9 +68,6 @@ export type {
 	Highlighter,
 } from './highlight_run.js';
 export type { AnnotationPlugin, RenderOptions } from '@twinkleplop/core';
-export {
-	plugin_highlight as create_plugin_highlight,
-} from './plugin_highlight.js';
 
 /** a twinkleplop language package, mdsvex builds the language from its tokenize export */
 export interface LanguageModule {

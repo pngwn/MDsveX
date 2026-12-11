@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { compile, mdsvex } from '../src/main';
+import { compile, create_plugin_highlight, mdsvex } from '../src/main';
 import type { MdsvexOptions } from '../src/main';
-import { create_plugin_highlight } from '../src/highlight';
 
 const ID = '/src/routes/page.svx';
 
