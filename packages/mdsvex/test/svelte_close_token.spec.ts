@@ -44,3 +44,39 @@ describe('a close token of another name than its block', () => {
 		).not.toThrow();
 	});
 });
+
+describe('a block opened and closed on one line', () => {
+	test.each([
+		[
+			'{#each [1,2] as i}<i>{i}</i>{/each}',
+			'{#each [1,2] as i}\n<i>{i}</i>{/each}',
+		],
+		['{#if a}<b>x</b>{/if}', '{#if a}\n<b>x</b>{/if}'],
+		['{#if a}x{/if}', '{#if a}\n<p>x</p>{/if}'],
+		['{#each [1,2] as i}{i}{/each}', '{#each [1,2] as i}\n<p>{i}</p>{/each}'],
+		[
+			'{#if a}x{:else if b}y{:else}z{/if}',
+			'{#if a}\n<p>x</p>{:else if b}\n<p>y</p>{:else}\n<p>z</p>{/if}',
+		],
+		[
+			'{#await p}w{:then v}{v}{:catch e}{e}{/await}',
+			'{#await p}\n<p>w</p>{:then v}\n<p>{v}</p>{:catch e}\n<p>{e}</p>{/await}',
+		],
+		['{#key k}x{/key}', '{#key k}\n<p>x</p>{/key}'],
+		['{#snippet s()}x{/snippet}', '{#snippet s()}\n<p>x</p>{/snippet}'],
+		['{#if a}{#if b}x{/if}{/if}', '{#if a}\n{#if b}\n<p>x</p>{/if}{/if}'],
+		['{#if a}x{/if} after', '{#if a}\n<p>x</p>{/if}<p>after</p>'],
+		['{#if a}x{/if}\nnext', '{#if a}\n<p>x</p>{/if}<p>next</p>'],
+		['{#if a}\nx {/if}', '{#if a}\n<p>x </p>{/if}'],
+		['{#if a}*x{/if}', '{#if a}\n<p>*x</p>{/if}'],
+		['{#if a}x {#if b}y{/if} z{/if}', '{#if a}\n<p>x {#if b}y{/if} z</p>{/if}'],
+		['{#if a}# h {/if}', '{#if a}\n<h1>h </h1>{/if}'],
+		['- {#if a}x{/if}', '<ul>\n<li>{#if a}\n<p>x</p>{/if}</li>\n\n</ul>'],
+	])('%j closes once', (source, expected) => {
+		const { code } = compile(source);
+		expect(code).toBe(expected);
+		expect(() =>
+			svelte_compile(code, { filename: 'doc.svelte' })
+		).not.toThrow();
+	});
+});
