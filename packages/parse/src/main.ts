@@ -1246,6 +1246,9 @@ export class PFMParser {
 		branch_id: number;
 		tag: string;
 	}[] = NO_STACK;
+	// open tokens of blocks read inside paragraphs of this branch that have not closed yet
+	private inline_branch: number = -1;
+	private inline_blocks: number = 0;
 
 	private frontmatter_failed: boolean = false;
 	private imports_allowed: boolean = true;
@@ -2061,6 +2064,8 @@ export class PFMParser {
 		this.svelte_block_id = 0;
 		if (this.svelte_block_stack.length !== 0)
 			this.svelte_block_stack = NO_STACK;
+		this.inline_branch = -1;
+		this.inline_blocks = 0;
 		this.extra = 0;
 		this.info_start_pos = 0;
 		this.info_end_pos = 0;
@@ -8549,6 +8554,8 @@ export class PFMParser {
 									: 0;
 							if (framed < 0) expr_end = -1;
 							if (expr_end !== -1) {
+								if (this.svelte_block_depth !== 0 && this.token_ends_para())
+									continue;
 								// svelte void tag: {@tag ...}
 								if (char_code_at.call(source, this.cursor + 1 - base) === AT) {
 									// find the tag name: scan word chars after @
@@ -10927,14 +10934,8 @@ export class PFMParser {
 	 */
 	private end_branch_containers(): boolean {
 		const states = this.states;
-		let s = states.length - 1;
-		while (
-			s >= 0 &&
-			(states[s] === StateKind.html_block_element ||
-				states[s] === StateKind.directive_container)
-		)
-			s--;
-		if (s < 0 || states[s] !== StateKind.svelte_branch) return false;
+		const s = this.branch_below(states.length - 1);
+		if (s === -1) return false;
 		const tags = this.html_tag_stack;
 		let stale = false;
 		for (let i = states.length - 1; i > s; i--) {
@@ -10954,6 +10955,105 @@ export class PFMParser {
 			stale = true;
 		}
 		// off the node stack they are stale, the sweep revokes what they hold first
+		if (stale) this.revoke_stale_pending(false);
+		return true;
+	}
+
+	/**
+	 * the index of the svelte branch state at or below s with only elements and container
+	 * directives between, -1 when another state sits between or there is none
+	 */
+	private branch_below(s: number): number {
+		const states = this.states;
+		while (
+			s >= 0 &&
+			(states[s] === StateKind.html_block_element ||
+				states[s] === StateKind.directive_container)
+		)
+			s--;
+		return s >= 0 && states[s] === StateKind.svelte_branch ? s : -1;
+	}
+
+	/**
+	 * a block token at the cursor in a paragraph or a heading, an open token there starts a
+	 * block that stays inline, so the branch and close tokens after it are its own
+	 * a branch token or the close token of the innermost block ends the paragraph or heading
+	 * at the cursor, as the start of a line does, and the branch around it reads the token
+	 * @returns true when the paragraph or heading ended
+	 */
+	private token_ends_para(): boolean {
+		const source = this.source;
+		const base = this.source_base;
+		const pos = this.cursor;
+		const next = char_code_at.call(source, pos + 1 - base);
+		if (next === OCTOTHERP) {
+			if (is_ascii_letter(char_code_at.call(source, pos + 2 - base))) {
+				if (this.inline_branch !== this.svelte_branch_id) {
+					this.inline_branch = this.svelte_branch_id;
+					this.inline_blocks = 0;
+				}
+				this.inline_blocks++;
+			}
+			return false;
+		}
+		if (next !== COLON && next !== SLASH) return false;
+		if (
+			this.inline_branch === this.svelte_branch_id &&
+			this.inline_blocks !== 0
+		) {
+			if (next === SLASH) this.inline_blocks--;
+			return false;
+		}
+		if (
+			next === SLASH
+				? !this.closes_block(pos)
+				: this.try_parse_svelte_block_token(pos) === null
+		)
+			return false;
+		if (this.in_table) return false;
+		const heading = this.in_heading;
+		const node_stack = this.node_stack;
+		const leaf_at =
+			1 +
+			this.block_quote_depth +
+			this.list_depth * 2 +
+			this.html_block_depth +
+			this.svelte_block_depth * 2 +
+			this.directive_colon_counts.length;
+		const leaf = node_stack[leaf_at];
+		if (
+			leaf === undefined ||
+			this.kind_of(leaf) !== (heading ? NodeKind.heading : NodeKind.paragraph)
+		)
+			return false;
+		const states = this.states;
+		const s = states.lastIndexOf(
+			heading ? StateKind.heading_marker : StateKind.paragraph
+		);
+		if (s < 1 || this.branch_below(s - 1) === -1) return false;
+		const tags = this.html_tag_stack;
+		let stale = false;
+		while (node_stack.length > leaf_at + 1) {
+			const id = node_stack[node_stack.length - 1];
+			if (this.kind_of(id) !== NodeKind.html) {
+				this.close_node_inside_html();
+				continue;
+			}
+			// an element that never closed is pending as the block closes, as at a line end, then the sweep revokes it
+			let t = tags.length - 1;
+			while (t >= 0 && tags[t].id !== id) t--;
+			if (t !== -1) tags.length = t;
+			node_stack.pop();
+			stale = true;
+		}
+		truncate_stack(states, s + 1);
+		if (heading) {
+			this.end_heading(leaf);
+		} else {
+			this.emit_close(leaf, pos);
+			node_stack.pop();
+			states.pop();
+		}
 		if (stale) this.revoke_stale_pending(false);
 		return true;
 	}
