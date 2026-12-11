@@ -100,16 +100,17 @@ export interface HighlightedBlock {
 	/**
 	 * a template literal holding code with its live expressions interpolated,
 	 * the code prop in place of code, null when the block has none, a config
-	 * that renders no live code returns null
+	 * that renders no live code returns null, advanced: its shape may change
 	 */
 	code_template: string | null;
 	/**
 	 * the live expressions svelte reads in body, triples of their offset in
 	 * body, their offset in the fence text and their length, null for none,
-	 * a config that renders no live code returns null
+	 * a config that renders no live code returns null, advanced: its shape
+	 * may change
 	 */
 	live: number[] | null;
-	/** the messages of meta props a pre replacement drops, null for none */
+	/** the messages of meta props a pre replacement drops, null for none, advanced: may change */
 	dropped: string[] | null;
 }
 

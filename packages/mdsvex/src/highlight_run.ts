@@ -63,7 +63,7 @@ export interface HighlightContext {
 	readonly filename: string | undefined;
 	/**
 	 * reports a language the config has no highlighter for, as an
-	 * unknown_language warning at the code being rendered, once per compile
+	 * unknown_language warning at the code being rendered, once per file
 	 * and language however often it is called, the config then usually
 	 * returns null so the code renders plain
 	 */
@@ -105,7 +105,8 @@ export interface HighlightConfig {
 	/**
 	 * renders a fence, lang is the first word of its info string, "" when
 	 * it names none, meta the rest of the info string, raw, it is called once
-	 * per fence and must be synchronous, null renders the fence plain
+	 * per fence in a compile, and again on each update while a fence
+	 * streams, it must be synchronous, null renders the fence plain
 	 */
 	block(
 		code: string,
