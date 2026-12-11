@@ -260,6 +260,7 @@ const toc = {
 | `ctx.warn(code, message, node?)` | reports a problem, at the node when one is given |
 | `ctx.set(key, value)` | one value under a key of what the plugin hands back from the parse |
 | `ctx.add(key, value)` | one entry of a list under a key, in document order |
+| `ctx.metadata(key, value)` | one field of the metadata of the page, owned and taken back as a `set` is, read with `dispatcher.metadata()`; a key two plugins write throws a `PluginMetadataError` there |
 | `ctx.data` | what the plugin has written so far, read-only |
 | `ctx.scratch` | what the plugin keeps for itself through the document, never published |
 | `ctx.defer(node, task)` | async work for the node, see [Deferred tasks](#deferred-tasks) |

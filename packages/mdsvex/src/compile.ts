@@ -39,6 +39,7 @@ import {
 	parse_frontmatter,
 } from './frontmatter.js';
 import type { FrontmatterFile, FrontmatterOptions } from './frontmatter.js';
+import { set_key } from './yaml.js';
 import { PLUGIN_DATA_EXPORT, plugin_data_export } from './plugin_data.js';
 import type { PluginData, PluginDataContext } from './plugin_data.js';
 import { scope_of } from './root_scope.js';
@@ -111,6 +112,7 @@ export { FrontmatterError } from './frontmatter.js';
 export { PluginDataError } from './plugin_data.js';
 export {
 	DirectiveOwnerError,
+	PluginMetadataError,
 	PluginAsyncError,
 	PluginTaskError,
 } from '@mdsvex/parse';
@@ -1312,6 +1314,8 @@ class PluginHost {
 	private metadata: Metadata | undefined = undefined;
 	/** the export of what the handlers left, undefined when they left nothing */
 	private exported: string | undefined = undefined;
+	/** the metadata the page exports, set by share */
+	private page: Metadata | undefined = undefined;
 
 	constructor(dispatcher: PluginDispatcher) {
 		this.dispatcher = dispatcher;
@@ -1336,6 +1340,7 @@ class PluginHost {
 		this.parsed_frontmatter = false;
 		this.metadata = undefined;
 		this.exported = undefined;
+		this.page = undefined;
 		this.dispatcher.set_document(this);
 	}
 
@@ -1368,9 +1373,19 @@ class PluginHost {
 	 * script and a prop of the template, a throw leaves the renderer no template
 	 */
 	share(renderer: CursorHTMLRenderer, metadata: Metadata | undefined): void {
+		const wrapper = renderer.template;
+		try {
+			const page = (this.page = this.page_metadata(metadata));
+			if (page !== metadata && wrapper !== undefined) {
+				this.wrapped_fields(page!, metadata, renderer);
+				wrapper.metadata = true;
+			}
+		} catch (e) {
+			renderer.template = undefined;
+			throw e;
+		}
 		const data = this.dispatcher.data();
 		if (data === undefined) return;
-		const wrapper = renderer.template;
 		try {
 			this.exported = plugin_data_export(data);
 			// what a component reads the data from, as Node.svelte gives it while streaming
@@ -1390,11 +1405,52 @@ class PluginHost {
 		}
 	}
 
+	/**
+	 * the metadata the page exports, the frontmatter and then what plugins
+	 * added with ctx.metadata, the frontmatter itself when they added nothing,
+	 * a key the frontmatter has too is a FrontmatterError
+	 */
+	page_metadata(metadata: Metadata | undefined): Metadata | undefined {
+		const fields = this.dispatcher.metadata();
+		if (fields === undefined) return metadata;
+		if (metadata === undefined) return fields;
+		for (const key in fields) {
+			if (!has_own.call(metadata, key)) continue;
+			throw frontmatter_error(
+				this.tree!.get_buffer(),
+				this.source,
+				key,
+				`The frontmatter key ${key} is also written by plugin ${JSON.stringify(this.dispatcher.metadata_plugin(key))} with ctx.metadata, rename one of them`
+			);
+		}
+		const page: Metadata = {};
+		for (const key of Object.keys(metadata)) set_key(page, key, metadata[key]);
+		for (const key of Object.keys(fields)) set_key(page, key, fields[key]);
+		return page;
+	}
+
+	/** a field a plugin added is spread into the template too, so it must not be one of its props */
+	private wrapped_fields(
+		page: Metadata,
+		metadata: Metadata | undefined,
+		renderer: CursorHTMLRenderer
+	): void {
+		for (const key of ['children', PLUGIN_DATA_EXPORT]) {
+			if (!has_own.call(page, key)) continue;
+			if (metadata !== undefined && has_own.call(metadata, key)) continue;
+			throw new Error(
+				`[mdsvex] plugin ${JSON.stringify(this.dispatcher.metadata_plugin(key))} wrote ${key} with ctx.metadata, ` +
+					`which collides with the ${key} prop of template ${JSON.stringify(renderer.template!.specifier)}, rename it`
+			);
+		}
+	}
+
 	/** the module code of a document share ran for */
-	module_code(metadata: Metadata | undefined): string | undefined {
+	module_code(): string | undefined {
 		const exported = this.exported;
-		if (metadata === undefined) return exported;
-		const code = metadata_export(metadata);
+		const page = this.page;
+		if (page === undefined) return exported;
+		const code = metadata_export(page);
 		return exported === undefined ? code : code + '\n' + exported;
 	}
 
@@ -1417,6 +1473,7 @@ class PluginHost {
 		root: ComponentScope | null
 	): void {
 		parsed._host = this;
+		parsed._metadata = this.page_metadata(parsed.metadata);
 		parsed.data = this.dispatcher.data();
 		parsed.dependencies = this.dispatcher.dependencies();
 		// settle can add images, fences and static directives
@@ -1847,7 +1904,7 @@ function module_code_of(
 	metadata: Metadata | undefined,
 	host: PluginHost | null
 ): string | undefined {
-	if (host !== null) return host.module_code(metadata);
+	if (host !== null) return host.module_code();
 	return metadata === undefined ? undefined : metadata_export(metadata);
 }
 
@@ -2143,6 +2200,11 @@ export class Parsed {
 	dependencies: string[] | undefined = undefined;
 	/** @internal what its plugin handlers left, null when none could run and once a render took it */
 	_host: PluginHost | null = null;
+	/**
+	 * @internal the metadata the page exports, the frontmatter and what
+	 * plugins added with ctx.metadata, complete once settle resolved
+	 */
+	_metadata: Metadata | undefined;
 
 	/** @internal */
 	constructor(
@@ -2153,7 +2215,7 @@ export class Parsed {
 	) {
 		this.raw = raw;
 		this.source = source;
-		this.metadata = metadata;
+		this.metadata = this._metadata = metadata;
 		this._nodes = nodes;
 	}
 }
@@ -3033,6 +3095,7 @@ async function settle_plugins(
 ): Promise<void> {
 	await pending;
 	host.pending = null;
+	parsed._metadata = host.page_metadata(parsed.metadata);
 	parsed.data = host.dispatcher.data();
 	parsed.dependencies = host.dispatcher.dependencies();
 	rescan(parsed);

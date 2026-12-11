@@ -104,6 +104,17 @@ export interface DocumentContext {
 	 */
 	add(key: string, value: unknown): void;
 	/**
+	 * one field of the metadata export of the page, beside the frontmatter,
+	 * owned and taken back as a set is, of two owners the later one in the
+	 * document wins, the value is json as for set, one json can not hold
+	 * throws a PluginDataError, a key the frontmatter has or that another
+	 * plugin wrote fails the compile, which names the key
+	 *
+	 * @example
+	 * document(root, ctx) { ctx.metadata('words', count(root)); }
+	 */
+	metadata(key: string, value: unknown): void;
+	/**
 	 * an id no element of the document has, base itself or the next free
 	 * repeat of it, base-1, base-2, set it on the node it is for, it is owned
 	 * by the node whose handler runs and free again when that node is revoked,
@@ -150,6 +161,7 @@ export interface TaskContext {
 	readonly scratch: Record<string, any>;
 	set(key: string, value: unknown): void;
 	add(key: string, value: unknown): void;
+	metadata(key: string, value: unknown): void;
 	/** a node to point at is the node of the task or one reached from it */
 	warn(code: string, message: string, node?: NodeView): void;
 	depend(path: string): void;

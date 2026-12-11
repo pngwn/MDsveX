@@ -151,6 +151,7 @@ The context also has:
 | `ctx.warn(code, message, node)` | reports a problem. The build prints it with the line of the node |
 | `ctx.set(key, value)`, `ctx.add(key, value)` | write what the plugin leaves for the page, see [plugin data](/docs/plugins/writing/plugin-data). They need a `name` |
 | `ctx.data` | what the plugin has written so far, read-only |
+| `ctx.metadata(key, value)` | adds a field to the `metadata` export of the page, see [plugin data](/docs/plugins/writing/plugin-data). It needs a `name` |
 | `ctx.text(node)` | the text of a node as the page shows it: a reference such as `&amp;` is its character, and the quotes and dashes are those of [`smart_punctuation`](/docs/reference/options) |
 
 ```js

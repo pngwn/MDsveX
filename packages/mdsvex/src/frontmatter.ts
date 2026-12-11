@@ -97,14 +97,21 @@ function lines_before(source: string, offset: number): number {
 	return n;
 }
 
+// a literal "__proto__": sets the prototype, a computed key is an own key
+const PROTO_KEY = /([{,])"__proto__":/g;
+
 // svelte and preprocessors find script and style tags even inside strings
 const TAG = /<(?=\/?(?:script|style))/gi;
 
 /** json as the code of a script */
 export function script_json(value: unknown): string {
-	const json = JSON.stringify(value);
+	let json = JSON.stringify(value);
 	// < only occurs in a json string, where \u003c reads the same
-	return json.indexOf('<') === -1 ? json : json.replace(TAG, '\\u003c');
+	if (json.indexOf('<') !== -1) json = json.replace(TAG, '\\u003c');
+	// a quote after { or , starts a key, as a quote in a string is escaped
+	return json.indexOf('"__proto__":') === -1
+		? json
+		: json.replace(PROTO_KEY, '$1["__proto__"]:');
 }
 
 export function metadata_export(metadata: Record<string, unknown>): string {

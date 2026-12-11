@@ -666,7 +666,7 @@ export function mdsvex(options: MdsvexOptions = {}): Plugin[] {
 			const settled = compiler.settle(parsed);
 			const done = () => {
 				track_dependencies(ctx, file, parsed.dependencies);
-				return data_module(parsed.metadata, parsed.data);
+				return data_module(parsed._metadata, parsed.data);
 			};
 			if (settled === undefined) {
 				compiler.drop(parsed);

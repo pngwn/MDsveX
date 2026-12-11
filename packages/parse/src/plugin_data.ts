@@ -19,7 +19,7 @@ export interface DataChange {
 /** the owner of a write from no node, a sequential pass, it sorts after every node */
 export const NO_OWNER = 0xffffffff;
 
-/** a plugin wrote a value with ctx.set or ctx.add that json can not hold */
+/** a plugin wrote a value with ctx.set, ctx.add or ctx.metadata that json can not hold */
 export class PluginDataError extends Error {
 	plugin: string;
 	key: string;
@@ -36,14 +36,16 @@ export class PluginDataError extends Error {
 		key: string,
 		path: string,
 		found: string,
-		position: Position | undefined
+		position: Position | undefined,
+		/** what the value went into, the metadata for ctx.metadata */
+		into = 'its data'
 	) {
 		const at =
 			position === undefined
 				? ''
 				: ` (line ${position.start.line}, column ${position.start.column})`;
 		super(
-			`plugin ${JSON.stringify(plugin)} wrote ${found} at ${path} of its data${at}, ` +
+			`plugin ${JSON.stringify(plugin)} wrote ${found} at ${path} of ${into}${at}, ` +
 				'which is kept as json: plain objects, arrays, strings, finite numbers, booleans and null'
 		);
 		this.name = 'PluginDataError';
@@ -52,6 +54,39 @@ export class PluginDataError extends Error {
 		this.path = path;
 		this.position = position;
 	}
+}
+
+/** two plugins wrote one key of the metadata of the page with ctx.metadata */
+export class PluginMetadataError extends Error {
+	key: string;
+	/** the names of the two plugins, in the order they first wrote to the metadata */
+	plugins: [string, string];
+
+	constructor(key: string, plugins: [string, string]) {
+		super(
+			`plugins ${JSON.stringify(plugins[0])} and ${JSON.stringify(plugins[1])} both wrote ${JSON.stringify(key)} with ctx.metadata, ` +
+				'a key of the metadata has one owner, rename one of them'
+		);
+		this.name = 'PluginMetadataError';
+		this.key = key;
+		this.plugins = plugins;
+	}
+}
+
+/** a key on an object as its own property, a plain store of __proto__ would set the prototype */
+export function set_own(
+	object: Record<string, Json>,
+	key: string,
+	value: Json
+): void {
+	if (key === '__proto__')
+		Object.defineProperty(object, key, {
+			value,
+			enumerable: true,
+			writable: true,
+			configurable: true,
+		});
+	else object[key] = value;
 }
 
 const IDENT = /^[A-Za-z_$][\w$]*$/;
@@ -142,7 +177,8 @@ export function json_checked(
 	value: unknown,
 	plugin: string,
 	key: string,
-	position: () => Position | undefined
+	position: () => Position | undefined,
+	into?: string
 ): Json {
 	const keys: (string | number)[] = [];
 	try {
@@ -155,7 +191,8 @@ export function json_checked(
 			key,
 			path_of(key, keys),
 			e.found,
-			position()
+			position(),
+			into
 		);
 	}
 }
@@ -252,15 +289,21 @@ function read_only(): never {
 	throw new TypeError(READ_ONLY);
 }
 
-/** the data of one plugin name for one document */
+/**
+ * the data of one plugin name for one document, or with meta what it adds to
+ * the metadata of the page with ctx.metadata
+ */
 export class Bag {
 	readonly name: string;
+	/** true for the fields of the metadata, which no data listener hears */
+	readonly meta: boolean;
 	readonly slots: Map<string, Slot> = new Map();
 	/** what ctx.data reads through, made when first read */
 	private view: Record<string, Json> | null = null;
 
-	constructor(name: string) {
+	constructor(name: string, meta = false) {
 		this.name = name;
+		this.meta = meta;
 	}
 
 	/** false when the key holds the other kind of write */
@@ -299,7 +342,7 @@ export class Bag {
 	/** a plain object of every key and its value */
 	out(): Record<string, Json> {
 		const out: Record<string, Json> = {};
-		for (const [key, slot] of this.slots) out[key] = slot.value();
+		for (const [key, slot] of this.slots) set_own(out, key, slot.value());
 		return out;
 	}
 
