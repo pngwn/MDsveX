@@ -80,37 +80,51 @@ export type {
 export interface HighlightedBlock {
 	/** markup ahead of the <pre>, a figure and its title, a pre replacement drops it */
 	before: string;
-	/** the attribute text of the <pre> open tag, null when body is the whole block */
+	/**
+	 * the attribute text of the <pre> open tag with its leading space, as
+	 * ' class="x"', the compile adds its own attributes after it, null when
+	 * body is the whole block and has no <pre> to add them to
+	 */
 	attributes: string | null;
-	/** what the <pre> holds */
+	/** what the <pre> holds, usually a <code> element */
 	body: string;
 	/** markup after the </pre>, a pre replacement drops it */
 	after: string;
-	/** the props a pre replacement takes ahead of code, title, caption and meta props */
+	/**
+	 * the props a pre replacement takes ahead of code, title, caption and meta
+	 * props, as props text with a leading space, '' for none
+	 */
 	props: string;
 	/** the text a reader sees, the code prop of a pre replacement */
 	code: string;
 	/**
 	 * a template literal holding code with its live expressions interpolated,
-	 * the code prop in place of code, null when the block has none
+	 * the code prop in place of code, null when the block has none, a config
+	 * that renders no live code returns null
 	 */
 	code_template: string | null;
 	/**
 	 * the live expressions svelte reads in body, triples of their offset in
-	 * body, their offset in the fence text and their length, null for none
+	 * body, their offset in the fence text and their length, null for none,
+	 * a config that renders no live code returns null
 	 */
 	live: number[] | null;
-	/** the messages of meta props a pre replacement drops */
+	/** the messages of meta props a pre replacement drops, null for none */
 	dropped: string[] | null;
 }
 
 /** a code span the highlighter rendered, braces in it are entities */
 export interface HighlightedCode {
-	/** the attribute text of the <code> open tag, null when body is the whole span */
+	/**
+	 * the attribute text of the <code> open tag with its leading space, null
+	 * when body is the whole span
+	 */
 	attributes: string | null;
+	/** what the <code> holds */
 	body: string;
 }
 
+/** the warning codes the renderer itself reports about code */
 export type HighlightWarningCode =
 	| 'code_replacement_skipped'
 	| 'meta_prop_ignored';
