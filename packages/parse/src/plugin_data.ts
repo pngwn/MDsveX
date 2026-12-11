@@ -73,6 +73,22 @@ export class PluginMetadataError extends Error {
 	}
 }
 
+/** a key on an object as its own property, a plain store of __proto__ would set the prototype */
+export function set_own(
+	object: Record<string, Json>,
+	key: string,
+	value: Json
+): void {
+	if (key === '__proto__')
+		Object.defineProperty(object, key, {
+			value,
+			enumerable: true,
+			writable: true,
+			configurable: true,
+		});
+	else object[key] = value;
+}
+
 const IDENT = /^[A-Za-z_$][\w$]*$/;
 const get_proto = Object.getPrototypeOf;
 const object_proto = Object.prototype;
@@ -326,7 +342,7 @@ export class Bag {
 	/** a plain object of every key and its value */
 	out(): Record<string, Json> {
 		const out: Record<string, Json> = {};
-		for (const [key, slot] of this.slots) out[key] = slot.value();
+		for (const [key, slot] of this.slots) set_own(out, key, slot.value());
 		return out;
 	}
 

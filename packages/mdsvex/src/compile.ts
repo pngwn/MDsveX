@@ -39,6 +39,7 @@ import {
 	parse_frontmatter,
 } from './frontmatter.js';
 import type { FrontmatterFile, FrontmatterOptions } from './frontmatter.js';
+import { set_key } from './yaml.js';
 import { PLUGIN_DATA_EXPORT, plugin_data_export } from './plugin_data.js';
 import type { PluginData, PluginDataContext } from './plugin_data.js';
 import { scope_of } from './root_scope.js';
@@ -1422,7 +1423,10 @@ class PluginHost {
 				`The frontmatter key ${key} is also written by plugin ${JSON.stringify(this.dispatcher.metadata_plugin(key))} with ctx.metadata, rename one of them`
 			);
 		}
-		return Object.assign({}, metadata, fields);
+		const page: Metadata = {};
+		for (const key of Object.keys(metadata)) set_key(page, key, metadata[key]);
+		for (const key of Object.keys(fields)) set_key(page, key, fields[key]);
+		return page;
 	}
 
 	/** a field a plugin added is spread into the template too, so it must not be one of its props */

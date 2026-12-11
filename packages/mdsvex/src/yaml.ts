@@ -63,7 +63,11 @@ function is_break(c: number): boolean {
 
 const has_own = Object.prototype.hasOwnProperty;
 
-function set_key(obj: Record<string, unknown>, key: string, value: unknown) {
+export function set_key(
+	obj: Record<string, unknown>,
+	key: string,
+	value: unknown
+) {
 	// a plain store would set the prototype
 	if (key === '__proto__') {
 		Object.defineProperty(obj, key, {

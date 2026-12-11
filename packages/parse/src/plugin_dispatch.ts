@@ -19,6 +19,7 @@ import {
 	PluginCache,
 	is_absolute,
 	json_checked,
+	set_own,
 	type DataChange,
 	type Json,
 } from './plugin_data.js';
@@ -1364,35 +1365,38 @@ export class PluginDispatcher
 	 * plugins wrote throws a PluginMetadataError
 	 */
 	metadata(): Record<string, Json> | undefined {
+		return this.metadata_owned()?.fields;
+	}
+
+	/**
+	 * the plugin whose value metadata gives for a key, undefined for none, a
+	 * key two plugins wrote throws the same PluginMetadataError
+	 */
+	metadata_plugin(key: string): string | undefined {
+		return this.metadata_owned()?.by.get(key);
+	}
+
+	/** the fields of the metadata and the plugin that wrote each */
+	private metadata_owned():
+		| { fields: Record<string, Json>; by: Map<string, string> }
+		| undefined {
 		const metas = this.metas;
 		if (metas === null) return undefined;
-		let out: Record<string, Json> | undefined;
-		let by: Map<string, string> | undefined;
+		let fields: Record<string, Json> | undefined;
+		const by = new Map<string, string>();
 		for (const [name, bag] of metas) {
 			// a write that was taken back leaves nothing
 			if (bag.empty) continue;
-			if (out === undefined) {
-				out = {};
-				by = new Map();
-			}
-			for (const [key, value] of Object.entries(bag.out())) {
-				const other = by!.get(key);
+			fields ??= {};
+			for (const [key, slot] of bag.slots) {
+				const other = by.get(key);
 				if (other !== undefined)
 					throw new PluginMetadataError(key, [other, name]);
-				by!.set(key, name);
-				out[key] = value;
+				by.set(key, name);
+				set_own(fields, key, slot.value());
 			}
 		}
-		return out;
-	}
-
-	/** the plugin that wrote a key of the metadata, undefined for none */
-	metadata_plugin(key: string): string | undefined {
-		const metas = this.metas;
-		if (metas === null) return undefined;
-		for (const [name, bag] of metas)
-			if (bag.get(key) !== undefined) return name;
-		return undefined;
+		return fields === undefined ? undefined : { fields, by };
 	}
 
 	/**
