@@ -241,4 +241,77 @@ describe('ctx.metadata', () => {
 		expect(parsed.metadata).toEqual({ title: 'Hello' });
 		session.drop(parsed);
 	});
+
+	/** the object a printed metadata export makes when the module runs */
+	function run_export(code: string): Record<string, unknown> {
+		const match = /export const metadata = (.*);/.exec(code);
+		return new Function(`return ${match![1]}`)();
+	}
+
+	function own_proto(value: Record<string, unknown>): unknown {
+		expect(Object.keys(value)).toContain('__proto__');
+		expect(Object.getPrototypeOf(value)).toBe(Object.prototype);
+		return Object.getOwnPropertyDescriptor(value, '__proto__')!.value;
+	}
+
+	test('a __proto__ key a plugin writes is kept as data, as the frontmatter keeps it', () => {
+		const plugins = [writes('__proto__', { a: 1 })];
+		const bare = compile('# hi\n', { plugins }).code;
+		expect(own_proto(run_export(bare))).toEqual({ a: 1 });
+		const after = run_export(compile('---\nt: 1\n---\n\n# hi\n', { plugins }).code);
+		expect(Object.keys(after)).toEqual(['t', '__proto__']);
+		expect(own_proto(after)).toEqual({ a: 1 });
+	});
+
+	test('a __proto__ key of the frontmatter prints as an own key', () => {
+		const { code } = compile('---\n__proto__:\n  a: 1\n---\n\n# hi\n', {});
+		expect(own_proto(run_export(code))).toEqual({ a: 1 });
+	});
+
+	test('a __proto__ key the frontmatter has too is the same FrontmatterError', () => {
+		const plugins = [writes('__proto__', 1, 'proto')];
+		expect(() =>
+			compile('---\n__proto__: 2\n---\n\n# hi\n', { plugins })
+		).toThrow(
+			'The frontmatter key __proto__ is also written by plugin "proto" with ctx.metadata'
+		);
+	});
+
+	test('the ?data module keeps a __proto__ key a plugin writes', async () => {
+		const session = new CompilerSession();
+		const inputs = compile_inputs();
+		inputs.plugins = [writes('__proto__', { a: 1 })];
+		const parsed = session.parse('---\nt: 1\n---\n\n# hi\n', inputs);
+		await session.settle(parsed);
+		const module = data_module(parsed._metadata, parsed.data);
+		expect(own_proto(run_export(module))).toEqual({ a: 1 });
+		session.drop(parsed);
+	});
+
+	test('a key a document hook and a task both write names both plugins', async () => {
+		const plugins: Bundle[] = [
+			outline('doc', 'k'),
+			{
+				name: 'task',
+				parse: {
+					heading: {
+						parse(node, ctx) {
+							ctx.defer(node, async (_node, task) => {
+								await Promise.resolve();
+								task.metadata('k', true);
+							});
+						},
+					},
+				},
+			},
+		];
+		const error = await compile_async('---\nk: 1\n---\n\n# One\n', {
+			plugins,
+		}).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(PluginMetadataError);
+		expect([...(error as PluginMetadataError).plugins].sort()).toEqual([
+			'doc',
+			'task',
+		]);
+	});
 });

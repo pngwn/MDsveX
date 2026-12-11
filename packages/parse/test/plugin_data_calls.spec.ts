@@ -644,6 +644,32 @@ describe('ctx.metadata', () => {
 		);
 	});
 
+	it('keeps a __proto__ key as an own key of the metadata', () => {
+		const [, run] = PATHS[0];
+		const out = run('# a\n', [
+			writer('heading', 'close', (_n, ctx) =>
+				ctx.metadata('__proto__', { a: 1 })
+			),
+		]);
+		const metadata = out.dispatcher!.metadata()!;
+		expect(Object.keys(metadata)).toEqual(['__proto__']);
+		expect(Object.getPrototypeOf(metadata)).toBe(Object.prototype);
+		expect(Object.getOwnPropertyDescriptor(metadata, '__proto__')!.value).toEqual(
+			{ a: 1 }
+		);
+	});
+
+	it('names no single owner of a key two plugins wrote, it throws the same PluginMetadataError', () => {
+		const [, run] = PATHS[0];
+		const out = run('# a\n', [
+			writer('heading', 'close', (_n, ctx) => ctx.metadata('k', 1), 'one'),
+			writer('heading', 'close', (_n, ctx) => ctx.metadata('k', 2), 'two'),
+		]);
+		expect(() => out.dispatcher!.metadata_plugin('k')).toThrow(
+			PluginMetadataError
+		);
+	});
+
 	it('a value json can not hold throws a PluginDataError that says the metadata', () => {
 		const [, run] = PATHS[0];
 		expect(() =>
