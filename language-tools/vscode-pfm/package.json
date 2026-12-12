@@ -51,7 +51,11 @@
 					".pfm",
 					".svx"
 				],
-				"configuration": "./language-configuration.json"
+				"configuration": "./language-configuration.json",
+				"icon": {
+					"light": "images/icon.png",
+					"dark": "images/icon.png"
+				}
 			}
 		],
 		"grammars": [
