@@ -8,6 +8,31 @@ let { children } = $props();
 let drawer = $state();
 let sidebar = $state();
 
+function fit_sidebar(node) {
+	// Before sticking, the nav starts below the header and the docs padding.
+	const fit = () => node.style.setProperty("--side-top", `${node.getBoundingClientRect().top}px`);
+	let frame = 0;
+	const soon = () => {
+		cancelAnimationFrame(frame);
+		frame = requestAnimationFrame(fit);
+	};
+
+	const events = new AbortController();
+	window.addEventListener("scroll", soon, { passive: true, signal: events.signal });
+	window.addEventListener("resize", soon, { signal: events.signal });
+	document.fonts?.ready.then(() => {
+		if (!events.signal.aborted) soon();
+	});
+	fit();
+
+	return {
+		destroy() {
+			events.abort();
+			cancelAnimationFrame(frame);
+		},
+	};
+}
+
 afterNavigate(({ from, to }) => {
 	if (drawer?.open && from?.url?.pathname !== to?.url?.pathname) {
 		drawer.open = false;
@@ -61,7 +86,7 @@ $effect(() => {
 {:else}
 	<div class="docs">
 		<!-- a column beside the page, and on a phone a list to open over it -->
-		<nav bind:this={sidebar} class="side" aria-label="Docs">
+		<nav bind:this={sidebar} use:fit_sidebar class="side" aria-label="Docs">
 			<a class="index" href="/docs">All docs</a>
 			{@render contents()}
 		</nav>
@@ -112,10 +137,11 @@ $effect(() => {
 	}
 
 	.side {
+		--side-inset: 1.5rem;
 		position: sticky;
-		top: 1.5rem;
+		top: var(--side-inset);
 		align-self: start;
-		max-height: calc(100svh - 3rem);
+		max-height: calc(100svh - max(var(--side-top, 0px), var(--side-inset)) - var(--side-inset));
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding-bottom: 2rem;
