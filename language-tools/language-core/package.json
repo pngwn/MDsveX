@@ -26,8 +26,8 @@
 	"dependencies": {
 		"@mdsvex/render": "workspace:*",
 		"@mdsvex/source-map": "workspace:*",
-		"@volar/language-core": "^2.4.28",
-		"@volar/typescript": "^2.4.28",
+		"@volar/language-core": "~2.4.28",
+		"@volar/typescript": "~2.4.28",
 		"mdsvex": "workspace:*",
 		"svelte2tsx": "^0.7.53",
 		"temml": "^0.14.0"

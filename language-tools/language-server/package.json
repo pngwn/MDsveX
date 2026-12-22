@@ -28,9 +28,9 @@
 	"types": "./dist/index.d.ts",
 	"dependencies": {
 		"@mdsvex/language-core": "workspace:*",
-		"@volar/language-core": "^2.4.28",
-		"@volar/language-server": "^2.4.28",
-		"@volar/typescript": "^2.4.28",
+		"@volar/language-core": "~2.4.28",
+		"@volar/language-server": "~2.4.28",
+		"@volar/typescript": "~2.4.28",
 		"volar-service-css": "^0.0.70",
 		"volar-service-markdown": "^0.0.70",
 		"svelte2tsx": "^0.7.53",
@@ -39,7 +39,7 @@
 		"vscode-uri": "^3.0.8"
 	},
 	"devDependencies": {
-		"@volar/test-utils": "^2.4.28",
+		"@volar/test-utils": "~2.4.28",
 		"svelte": "^5.59.2",
 		"typescript": "^5.0.0"
 	},
