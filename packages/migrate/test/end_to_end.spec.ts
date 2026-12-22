@@ -94,4 +94,12 @@ describe("0.x documents migrate to documents that compile", () => {
 			].join("\n"),
 		);
 	});
+
+	test("titles that hold double quotes", () => {
+		expect(
+			compiled(`![a](/a.png 'The "big" one')\n\n[b][ref]\n\n[ref]: /b 'say "hi"'\n`),
+		).toBe(
+			'<p><img src="/a.png" alt="a" title="The &quot;big&quot; one" /></p><p><a href="/b" title="say &quot;hi&quot;">b</a></p>',
+		);
+	});
 });
