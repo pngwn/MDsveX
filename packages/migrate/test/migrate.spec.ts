@@ -191,6 +191,17 @@ describe("inline links and images", () => {
 		expect(m('[a](/b "t")')).toBe('[a](/b "t")');
 	});
 
+	test("a quote in a title is escaped", () => {
+		expect(m(`[a](/b 'say "hi"')`)).toBe('[a](/b "say \\"hi\\"")');
+		expect(m(`![a](/b.png 'say "hi"')`)).toBe('![a](/b.png "say \\"hi\\"")');
+		expect(m(`[x][a]\n\n[a]: /b 'say "hi"'`)).toBe('[a]: /b "say \\"hi\\""\n\n[x][a]');
+	});
+
+	test("a backslash in a title is escaped where it would escape", () => {
+		expect(m('[a](/b "C:\\\\")')).toBe('[a](/b "C:\\\\")');
+		expect(m('[a](/b "C:\\dir")')).toBe('[a](/b "C:\\dir")');
+	});
+
 	test("image passes through", () => {
 		expect(m("![alt](/img.png)")).toBe("![alt](/img.png)");
 	});

@@ -352,7 +352,7 @@ function serialize_table_cell(cell: TableCell, ctx: Context): string {
 
 function serialize_definition(node: Definition): string {
 	const url = format_url(node.url);
-	const title = node.title ? ` "${node.title}"` : "";
+	const title = format_title(node.title);
 	return `[${node.identifier}]: ${url}${title}`;
 }
 
@@ -538,13 +538,13 @@ function serialize_link(node: Link, ctx: Context): string {
 		return "<" + node.url + ">";
 	const text = serialize_inline(node.children, ctx);
 	const url = format_url(node.url);
-	const title = node.title ? ` "${node.title}"` : "";
+	const title = format_title(node.title);
 	return `[${text}](${url}${title})`;
 }
 
 function serialize_image(node: Image): string {
 	const url = format_url(node.url);
-	const title = node.title ? ` "${node.title}"` : "";
+	const title = format_title(node.title);
 	return `![${node.alt ?? ""}](${url}${title})`;
 }
 
@@ -559,6 +559,11 @@ function serialize_image_reference(node: ImageReference): string {
 	const alt = node.alt ?? "";
 	if (node.referenceType === "full") return `![${alt}][${node.identifier}]`;
 	return `![${alt}][]`;
+}
+
+function format_title(title: string | null | undefined): string {
+	if (!title) return "";
+	return ` "${title.replace(/"|\\(?=[!-/:-@[-`{-~]|$)/g, "\\$&")}"`;
 }
 
 function format_url(url: string): string {
