@@ -17,7 +17,7 @@
 	},
 	"dependencies": {
 		"@mdsvex/language-core": "workspace:*",
-		"@volar/typescript": "^2.4.28"
+		"@volar/typescript": "~2.4.28"
 	},
 	"author": "pngwn <hello@pngwn.io>",
 	"license": "MIT"

@@ -219,7 +219,7 @@
 	"dependencies": {
 		"@mdsvex/migrate": "workspace:*",
 		"@mdsvex/typescript-plugin": "workspace:*",
-		"@volar/vscode": "^2.4.28",
+		"@volar/vscode": "~2.4.28",
 		"vscode-languageclient": "^9.0.1"
 	},
 	"devDependencies": {
